@@ -578,6 +578,9 @@ const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PA
         node_fs_1.default.writeFileSync(file, RETIRED_SETUP);
         (0, docgen_1.prepareProject)(root);
         strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), shipped);
+        node_fs_1.default.writeFileSync(file, RETIRED_SETUP.replace(/\r?\n/g, '\r\n'));
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), shipped);
         const edited = RETIRED_SETUP.replace('process.env', 'process.env ');
         node_fs_1.default.writeFileSync(file, edited);
         (0, docgen_1.prepareProject)(root);

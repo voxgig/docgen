@@ -630,8 +630,9 @@ const RETIRED_MODELS = {
 };
 // The single-shape sdk-setup.json shipped before 0.31, identical in both
 // editions; an unedited copy is replaced by the current per-shape templates.
+// Hashed with LF endings: a Windows checkout holds the same file with CRLF.
 const RETIRED_SETUP = ['9daefa9778b2f529c5a279d7130868899325804b7fd0080a48977b80ad431e99'];
-const retiredSetup = (text) => RETIRED_SETUP.includes(node_crypto_1.default.createHash('sha256').update(text).digest('hex'));
+const retiredSetup = (text) => RETIRED_SETUP.includes(node_crypto_1.default.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex'));
 function packageSetup(kind) {
     const file = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', kind, 'sdk-setup.json');
     return node_fs_1.default.existsSync(file) ? JSON.parse(node_fs_1.default.readFileSync(file, 'utf8')) : {};
