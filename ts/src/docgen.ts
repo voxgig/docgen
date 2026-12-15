@@ -2,6 +2,7 @@ import { setupExample } from './sdk-reference'
 import Fs from 'node:fs'
 import Path from 'node:path'
 import Os from 'node:os'
+import Crypto from 'node:crypto'
 import { createRequire } from 'node:module'
 import * as Sdkgen from '@voxgig/sdkgen'
 import { Jostraca, Project, Folder, File, Content, names } from 'jostraca'
@@ -151,8 +152,10 @@ export function renderEdition(props: EditionProps): EditionResult {
   }
   const quoted: Record<string, string[]> = {}, result: EditionResult = { files: {}, qa: [], quoted }, files = result.files
   const examplePath = inside(props.root, '.sdk/tm/edition/' + edition.name + '/sdk-setup.json', props.fs)
-  const setupTemplates = props.fs.existsSync(examplePath) ? JSON.parse(props.fs.readFileSync(examplePath, 'utf8')) : {}
-  const examples = Object.fromEntries(v.targets.map(t => [t.name, setupExample(props.model,t,setupTemplates)]))
+  const ownSetup = props.fs.existsSync(examplePath) ? String(props.fs.readFileSync(examplePath, 'utf8')) : ''
+  const shippedSetup = packageSetup(edition.kind)
+  const setupTemplates = ownSetup && !retiredSetup(ownSetup) ? JSON.parse(ownSetup) : shippedSetup
+  const examples = Object.fromEntries(v.targets.map(t => [t.name, setupExample(props.model,t,setupTemplates,shippedSetup)]))
   const put = (name: string, text: string, qa = false, quotes: string[] = []) => {
     files[name] = text
     if (qa) result.qa.push(name)
@@ -486,7 +489,23 @@ const RETIRED_MODELS: Record<string, string[]> = {
     '}', ''].join('\n')],
 }
 
+// The single-shape sdk-setup.json shipped before 0.31, identical in both
+// editions; an unedited copy is replaced by the current per-shape templates.
+const RETIRED_SETUP = ['9daefa9778b2f529c5a279d7130868899325804b7fd0080a48977b80ad431e99']
+const retiredSetup = (text: string): boolean =>
+  RETIRED_SETUP.includes(Crypto.createHash('sha256').update(text).digest('hex'))
+function packageSetup(kind: string): Record<string, any> {
+  const file = Path.join(PACKAGE, 'project/.sdk/tm/edition', kind, 'sdk-setup.json')
+  return Fs.existsSync(file) ? JSON.parse(Fs.readFileSync(file, 'utf8')) : {}
+}
+
 function retireDefaults(root: string): void {
+  for (const name of Fs.readdirSync(Path.join(PACKAGE, 'project/.sdk/tm/edition'))) {
+    const shipped = Path.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json')
+    const file = inside(root, '.sdk/tm/edition/' + name + '/sdk-setup.json', Fs)
+    if (Fs.existsSync(shipped) && Fs.existsSync(file) && retiredSetup(Fs.readFileSync(file, 'utf8')))
+      Fs.writeFileSync(file, Fs.readFileSync(shipped, 'utf8'))
+  }
   for (const [name, shipped] of Object.entries(RETIRED_MODELS)) {
     const file = inside(root, '.sdk/model/edition/' + name + '.aontu', Fs)
     if (!Fs.existsSync(file)) continue

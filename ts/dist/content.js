@@ -20,11 +20,13 @@ exports.quotedSummary = quotedSummary;
 exports.operationFacts = operationFacts;
 exports.slugFor = slugFor;
 exports.typeName = typeName;
+exports.setupText = setupText;
 exports.pages = pages;
 exports.slideBodies = slideBodies;
 exports.slides = slides;
 exports.quotedSlides = quotedSlides;
 const sdk_reference_1 = require("./sdk-reference");
+const credential_1 = require("./credential");
 const examples_1 = require("./examples");
 const jostraca_1 = require("jostraca");
 const node_path_1 = __importDefault(require("node:path"));
@@ -503,6 +505,25 @@ function entityReference(entity, resolved, examples) {
         sections: routes.map(r => ({ id: r.id, title: r.method + ' ' + r.path })),
     };
 }
+// What the setup fragment does with a credential, in the words the page and
+// the deck share.
+function setupText(c) {
+    const pair = (a, b) => (0, exports.code)(a) + ' and ' + (0, exports.code)(b);
+    if ('none' === c.shape)
+        return c.takes
+            ? 'The calls this API documents need no credential, so this setup fragment sets none. The client also accepts one, as the ' +
+                (0, exports.code)(c.option) + ' option; read it from the ' + (0, exports.code)(c.env) + ' environment variable rather than from source.'
+            : 'This API takes no credential, so this setup fragment passes no options.';
+    const read = 'keyAndSecret' === c.shape
+        ? 'This setup fragment reads the credential from the ' + pair(c.env, c.secretEnv) +
+            ' environment variables and passes them as the ' + pair(c.option, c.secretOption) + ' options.'
+        : 'This setup fragment reads the credential from the ' + (0, exports.code)(c.env) +
+            ' environment variable and passes it as the ' + (0, exports.code)(c.option) + ' option.';
+    const note = 'unspecified' === c.note
+        ? ' The API definition does not record which calls need it, so the fragment sets it; without it, the client sends none.'
+        : c.required ? ' This client refuses to start without it, except in test mode.' : '';
+    return read + note;
+}
 function pages(v, examples = {}) {
     const out = [];
     const add = (path, title, group, body) => {
@@ -522,7 +543,7 @@ function pages(v, examples = {}) {
     const first = v.entities.flatMap(e => rows(e.op).flatMap(op => (op.points || []).filter((p) => p.a !== false).map((p) => ({ e, op, p }))))[0];
     add('guides/first-call', 'Make your first API call', 'Guides', first ?
         '1. Choose an SDK from the SDK section and follow its installation instructions.\n' +
-            '2. Configure the API server and authentication settings.\n' +
+            ((0, credential_1.credential)(v.model).takes ? '2. Configure the API server and authentication settings.\n' : '2. Configure the API server settings.\n') +
             '3. Open the [' + (0, exports.prose)(first.e.Name) + ' reference](../api/' + entityPage(first.e.name) + '.html) and supply the parameters and request body it requires.\n' +
             '4. Call ' + (0, exports.code)(first.op.name) + ' and inspect the returned entity data.\n\n' +
             'The first endpoint is ' + (0, exports.code)(first.p.m + ' ' + first.p.o) + '. Request and response examples come from the API specification.' :
@@ -537,6 +558,7 @@ function pages(v, examples = {}) {
             reference.markdown].join('\n'));
         out[out.length - 1].sections = reference.sections;
     }
+    const auth = (0, credential_1.credential)(v.model);
     for (const target of v.targets) {
         const kind = surface(target, v.kit), detail = v.kit.doc?.target?.[target.name] ?? {};
         const applicable = new Set(Object.keys((0, sdkgen_1.targetFeatures)(v.model, target.name)));
@@ -544,10 +566,10 @@ function pages(v, examples = {}) {
         const text = [(0, exports.prose)(detail.description || target.title || target.name), '', '## Install', '',
             (0, exports.prose)(installation(v.model, target)), '', '## Package', '', (0, exports.code)((0, sdkgen_1.packageName)(v.model, target.name)), '',
             '## API reference', '', ...(kind === 'mcp' ? ['The API reference covers all entities. The tools section lists the operations this server exposes.', ''] : []), '| Entity | Operations |', '| --- | --- |', ...v.entities.map(e => '| [' + (0, exports.cell)(e.Name) + '](../api/' + entityPage(e.name) + '.html) | ' + rows(e.op).map(op => (0, exports.code)(op.name)).join(', ') + ' |'),
-            '', '## Configuration', '', 'Set the server URL and credentials for your environment. Enable only the features your application needs.',
+            '', '## Configuration', '', (auth.takes ? 'Set the server URL and credentials for your environment.' : 'Set the server URL for your environment.') + ' Enable only the features your application needs.',
             '', '## Features', '', ...features.map(f => '- [' + (0, exports.prose)(f.title || f.name) + '](../features/' + encodeURIComponent(f.name) + '.html)')];
         if (examples[target.name])
-            text.push('', '## Set up the client', '', 'This setup fragment reads credentials from the environment. Use the API operation reference to supply input for each call.', '', fence(examples[target.name], detail.language || target.ext || target.name));
+            text.push('', '## Set up the client', '', setupText(auth) + ' Use the API operation reference to supply input for each call.', '', fence(examples[target.name], detail.language || target.ext || target.name));
         if (kind === 'sdk')
             text.push('', '## Client defaults', '', fence(JSON.stringify((0, sdk_reference_1.clientDefaults)(v.model, target), null, 2)));
         if (kind === 'mcp') {
@@ -629,9 +651,12 @@ function markedSlides(v, example = '') {
             lines.push('- and ' + (v.entities.length - shown.length) + ' more, in the API reference');
         titled('API capabilities', group(lines, PER));
     }
-    chunks.push('Authentication\n\n' + (v.info.security?.type
-        ? 'The API uses ' + (0, exports.code)(v.info.security.type) + ' authentication. Pass the credential when you construct the client, and read it from the environment rather than from source.'
-        : 'The API model declares no authentication scheme, so no credential is required.'));
+    const auth = (0, credential_1.credential)(v.model), scheme = v.info.security?.type;
+    chunks.push('Authentication\n\n' + (!auth.takes
+        ? 'The client takes no credential, so the constructor needs no options.'
+        : (scheme ? 'The API uses ' + (0, exports.code)(scheme) + ' authentication. ' : '') + ('none' === auth.shape
+            ? 'The calls this API documents need no credential. When one does, pass the ' + (0, exports.code)(auth.option) + ' option when you construct the client, and read it from the environment rather than from source.'
+            : 'Pass the credential when you construct the client, and read it from the environment rather than from source.')));
     if (v.features.length) {
         chunks.push('Features come with the SDK\n\n' +
             'Retries, caching, paging, logging and the rest are compiled in and switched off. ' +
@@ -650,8 +675,9 @@ function markedSlides(v, example = '') {
         chunks.push('Step 1: install\n\n' + ((0, sdkgen_1.isPublished)(v.model, primary.name)
             ? fence(installation(v.model, primary), 'sh').trim()
             : 'This target is not published yet. Build it from ' + (0, exports.code)(primary.name + '/') + ' in the repository.'));
-        chunks.push('Step 2: construct a client\n\n' + example.trim() + '\n\n' +
-            'The credential is read from the environment, so nothing secret reaches your source tree.');
+        chunks.push('Step 2: construct a client\n\n' + example.trim() + '\n\n' + ('none' === auth.shape
+            ? 'These calls need no credential, so the constructor takes no options and nothing secret reaches your source tree.'
+            : 'The credential is read from the environment, so nothing secret reaches your source tree.'));
         if (first) {
             const call = ['ts', 'js'].includes(lang)
                 ? fence('const result = await client.' + first.e.Name + '().' + first.op.name + '({\n  // the input this operation requires\n})', lang).trim()

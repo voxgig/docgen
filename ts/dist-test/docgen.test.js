@@ -566,6 +566,43 @@ function fixture(m = model()) {
         node_fs_1.default.rmSync(root, { recursive: true, force: true });
     }
 });
+const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'test/fixture/sdk-setup-0.30.json'), 'utf8');
+(0, node_test_1.test)('an unedited setup template from before 0.31 is replaced, and an edited one kept', () => {
+    const root = node_fs_1.default.mkdtempSync(node_path_1.default.join(node_os_1.default.tmpdir(), 'docgen-setup-'));
+    try {
+        node_fs_1.default.mkdirSync(node_path_1.default.join(root, '.sdk/model'), { recursive: true });
+        node_fs_1.default.writeFileSync(node_path_1.default.join(root, '.sdk/model/sdk.aontu'), 'main: kit: {}\n');
+        (0, docgen_1.prepareProject)(root);
+        const file = node_path_1.default.join(root, '.sdk/tm/edition/github-pages/sdk-setup.json');
+        const shipped = node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition/github-pages/sdk-setup.json'), 'utf8');
+        node_fs_1.default.writeFileSync(file, RETIRED_SETUP);
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), shipped);
+        const edited = RETIRED_SETUP.replace('process.env', 'process.env ');
+        node_fs_1.default.writeFileSync(file, edited);
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), edited);
+    }
+    finally {
+        node_fs_1.default.rmSync(root, { recursive: true, force: true });
+    }
+});
+(0, node_test_1.test)('a page generated from an unedited 0.30 setup template follows the credential, not the old fragment', async () => {
+    const m = model();
+    delete m.main.kit.info.security;
+    const f = fixture(m);
+    try {
+        f.write('.sdk/tm/edition/github-pages/sdk-setup.json', RETIRED_SETUP);
+        await (0, docgen_1.generate)({ folder: f.root, model: m });
+        const page = f.read('docs/sdks/ts.html');
+        strict_1.default.match(page, /new PetstoreSDK\(\)/);
+        strict_1.default.doesNotMatch(page, /apikey|PETSTORE_APIKEY/);
+        strict_1.default.match(page, /This API takes no credential/);
+    }
+    finally {
+        f.clean();
+    }
+});
 (0, node_test_1.test)('the entry gains the .aontu edition index once, whatever the .aon one says', () => {
     for (const [entry, before] of [
         ['sdk.aon', 'main: kit: {}\n@"edition/edition-index.aon"\n'],

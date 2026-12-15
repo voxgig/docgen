@@ -48,6 +48,7 @@ const sdk_reference_1 = require("./sdk-reference");
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
 const node_os_1 = __importDefault(require("node:os"));
+const node_crypto_1 = __importDefault(require("node:crypto"));
 const node_module_1 = require("node:module");
 const Sdkgen = __importStar(require("@voxgig/sdkgen"));
 const jostraca_1 = require("jostraca");
@@ -203,8 +204,10 @@ function renderEdition(props) {
     };
     const quoted = {}, result = { files: {}, qa: [], quoted }, files = result.files;
     const examplePath = (0, ledger_1.inside)(props.root, '.sdk/tm/edition/' + edition.name + '/sdk-setup.json', props.fs);
-    const setupTemplates = props.fs.existsSync(examplePath) ? JSON.parse(props.fs.readFileSync(examplePath, 'utf8')) : {};
-    const examples = Object.fromEntries(v.targets.map(t => [t.name, (0, sdk_reference_1.setupExample)(props.model, t, setupTemplates)]));
+    const ownSetup = props.fs.existsSync(examplePath) ? String(props.fs.readFileSync(examplePath, 'utf8')) : '';
+    const shippedSetup = packageSetup(edition.kind);
+    const setupTemplates = ownSetup && !retiredSetup(ownSetup) ? JSON.parse(ownSetup) : shippedSetup;
+    const examples = Object.fromEntries(v.targets.map(t => [t.name, (0, sdk_reference_1.setupExample)(props.model, t, setupTemplates, shippedSetup)]));
     const put = (name, text, qa = false, quotes = []) => {
         files[name] = text;
         if (qa)
@@ -587,7 +590,21 @@ const RETIRED_MODELS = {
             '}', ''
         ].join('\n')],
 };
+// The single-shape sdk-setup.json shipped before 0.31, identical in both
+// editions; an unedited copy is replaced by the current per-shape templates.
+const RETIRED_SETUP = ['9daefa9778b2f529c5a279d7130868899325804b7fd0080a48977b80ad431e99'];
+const retiredSetup = (text) => RETIRED_SETUP.includes(node_crypto_1.default.createHash('sha256').update(text).digest('hex'));
+function packageSetup(kind) {
+    const file = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', kind, 'sdk-setup.json');
+    return node_fs_1.default.existsSync(file) ? JSON.parse(node_fs_1.default.readFileSync(file, 'utf8')) : {};
+}
 function retireDefaults(root) {
+    for (const name of node_fs_1.default.readdirSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition'))) {
+        const shipped = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json');
+        const file = (0, ledger_1.inside)(root, '.sdk/tm/edition/' + name + '/sdk-setup.json', node_fs_1.default);
+        if (node_fs_1.default.existsSync(shipped) && node_fs_1.default.existsSync(file) && retiredSetup(node_fs_1.default.readFileSync(file, 'utf8')))
+            node_fs_1.default.writeFileSync(file, node_fs_1.default.readFileSync(shipped, 'utf8'));
+    }
     for (const [name, shipped] of Object.entries(RETIRED_MODELS)) {
         const file = (0, ledger_1.inside)(root, '.sdk/model/edition/' + name + '.aontu', node_fs_1.default);
         if (!node_fs_1.default.existsSync(file))

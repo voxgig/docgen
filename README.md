@@ -152,6 +152,36 @@ layout, navigation, styles, or the presentation structure, then regenerate.
 The website's `page.html` uses named slots such as `{{content}}`, `{{nav}}`,
 `{{title}}`, and `{{base}}`. SDK setup fragments live in `sdk-setup.json`.
 
+### The setup fragment and the credential
+
+Each SDK page shows how to construct the client, and the deck shows the same
+fragment for TypeScript. What the fragment passes follows the credential the
+model records, so the website and the SDK's own README agree:
+
+- With sdkgen's facts in the model, the fragment sets the credential exactly
+  when `main.kit.fact.quick.readme.key` says the README's quick start does,
+  and the secret too when `main.kit.fact.auth.secret` is set. The option names
+  come from `main.kit.fact.auth.needs`, and the environment variable names
+  from `main.kit.fact.env`.
+- Without facts, from an sdkgen before 4.61 or a model built by hand, the
+  declared scheme decides: the fragment sets the API key when
+  `main.kit.info.security` names a scheme, adds the secret for HTTP Basic,
+  and passes no options when no scheme is declared.
+
+The sentence above the fragment says which of these happened. An API whose
+documented calls need no credential gets a fragment without one and a
+sentence naming the option and the environment variable to use when a call
+does. The configuration section, the first-call guide, and the deck's
+authentication slide follow the same rule.
+
+`sdk-setup.json` holds, per language, a fragment for each shape: `none`,
+`key`, and `keyAndSecret`. Their slots are `{{Name}}`, `{{name}}`,
+`{{lower}}`, `{{package}}`, `{{goModule}}`, `{{pyModule}}`, `{{option}}`,
+`{{env}}`, `{{secretOption}}`, and `{{secretEnv}}`. A language given as a
+single string renders that string for every shape, as before 0.31. A
+language the project's file lacks falls back to the package's template, and
+an unedited copy of the file 0.30 shipped is replaced by the current one.
+
 Add handwritten Markdown under `.sdk/doc/content/`. Subdirectories and
 relative links are preserved under `docs/additional/`. Local images beside
 the Markdown are copied with it. Generated pages and assets are recorded

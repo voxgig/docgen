@@ -530,6 +530,37 @@ test('project bootstrap installs defaults once and preserves customised template
     Assert.ok(!Fs.existsSync(Path.join(root,'.sdk/tm/edition/presentation')))
   } finally { Fs.rmSync(root,{recursive:true,force:true}) }
 })
+const RETIRED_SETUP = Fs.readFileSync(Path.join(PACKAGE, 'test/fixture/sdk-setup-0.30.json'), 'utf8')
+test('an unedited setup template from before 0.31 is replaced, and an edited one kept', () => {
+  const root = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'docgen-setup-'))
+  try {
+    Fs.mkdirSync(Path.join(root,'.sdk/model'),{recursive:true})
+    Fs.writeFileSync(Path.join(root,'.sdk/model/sdk.aontu'),'main: kit: {}\n')
+    prepareProject(root)
+    const file = Path.join(root,'.sdk/tm/edition/github-pages/sdk-setup.json')
+    const shipped = Fs.readFileSync(Path.join(PACKAGE,'project/.sdk/tm/edition/github-pages/sdk-setup.json'),'utf8')
+    Fs.writeFileSync(file, RETIRED_SETUP)
+    prepareProject(root)
+    Assert.equal(Fs.readFileSync(file,'utf8'), shipped)
+    const edited = RETIRED_SETUP.replace('process.env', 'process.env ')
+    Fs.writeFileSync(file, edited)
+    prepareProject(root)
+    Assert.equal(Fs.readFileSync(file,'utf8'), edited)
+  } finally { Fs.rmSync(root,{recursive:true,force:true}) }
+})
+test('a page generated from an unedited 0.30 setup template follows the credential, not the old fragment', async () => {
+  const m = model()
+  delete (m.main.kit.info as any).security
+  const f = fixture(m)
+  try {
+    f.write('.sdk/tm/edition/github-pages/sdk-setup.json', RETIRED_SETUP)
+    await generate({ folder: f.root, model: m })
+    const page = f.read('docs/sdks/ts.html')
+    Assert.match(page, /new PetstoreSDK\(\)/)
+    Assert.doesNotMatch(page, /apikey|PETSTORE_APIKEY/)
+    Assert.match(page, /This API takes no credential/)
+  } finally { f.clean() }
+})
 test('the entry gains the .aontu edition index once, whatever the .aon one says', () => {
   for (const [entry, before] of [
     ['sdk.aon', 'main: kit: {}\n@"edition/edition-index.aon"\n'],

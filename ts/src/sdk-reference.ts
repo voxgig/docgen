@@ -1,19 +1,28 @@
 import { names } from 'jostraca'
 import { configDefinition, goModule, packageName } from '@voxgig/sdkgen'
+import { credential, type Shape } from './credential'
 
 // Documentation adapters describe each installed surface without importing its
 // README components. A project can replace examples through main.kit.doc.target.
 export function exampleValues(model: any, target: any): Record<string, string> {
   const n: any = {}; names(n, model.name)
+  const c = credential(model)
   return { Name:n.Name, name:model.name, lower:String(n.Name).toLowerCase(),
-    env:String(model.name).replace(/[^a-z0-9]+/gi,'_').toUpperCase() + '_APIKEY',
+    env:c.env, secretEnv:c.secretEnv, option:c.option, secretOption:c.secretOption,
     package:packageName(model,target.name), goModule:goModule(model,target.name),
     pyModule:model.name.replace(/-/g,'_') + '_sdk' }
 }
-export function setupExample(model: any, target: any, templates: Record<string,string>): string {
+// A template is a string (one fragment, as before 0.31) or one fragment per
+// credential shape. A project file missing a language falls back to the package's.
+export type SetupTemplate = string | Partial<Record<Shape, string>>
+export function setupExample(model: any, target: any, templates: Record<string,SetupTemplate>,
+  fallback: Record<string,SetupTemplate> = {}): string {
   const detail = model.main.kit.doc?.target?.[target.name]
   if (detail?.example) return detail.example
-  const source = templates[target.origname || target.name]
+  const lang = target.origname || target.name
+  const shape = credential(model).shape
+  const pick = (t: SetupTemplate | undefined) => 'string' === typeof t ? t : t?.[shape]
+  const source = pick(templates[lang]) ?? pick(fallback[lang])
   if (!source) return ''
   const values = exampleValues(model,target)
   return source.replace(/\{\{(\w+)\}\}/g, (_, key) => {
