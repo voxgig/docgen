@@ -380,18 +380,47 @@ function emit(files) {
         nested(0);
     }
 }
+// The resolved specification as an SDK build publishes it: the definition,
+// with each operation's guide contract over it. apidef 8.25 to 10 keep
+// makeResolved in dist/resolved without exporting it from the package root.
 async function resolveDefinition(root, model, fs) {
     if (!model.def)
         return undefined;
     const file = (0, ledger_1.inside)(root, '.sdk/def/' + (0, ledger_1.relativePath)(model.def), fs);
     const load = (0, node_module_1.createRequire)(node_path_1.default.join(root, '.sdk/package.json'));
-    const { parse, operationFacts: facts } = load('@voxgig/apidef');
+    const apidef = load('@voxgig/apidef');
     const graphql = /\.(graphqls?|gql|graphql\.json)$/i.test(model.def);
     const kind = graphql ? 'GraphQL' : 'OpenAPI';
-    const def = await parse(kind, fs.readFileSync(file, 'utf8'), {
+    const def = await apidef.parse(kind, fs.readFileSync(file, 'utf8'), {
         file, graphql: { endpoint: model.main.kit.info?.servers?.[0]?.url, title: model.name },
     });
-    return { version: 1, kind, def, operation: (m, o) => facts(def, { m, o }) };
+    const makeResolved = apidef.makeResolved ?? optional(() => load('@voxgig/apidef/dist/resolved').makeResolved);
+    if ('function' === typeof makeResolved) {
+        const guide = projectGuide(root, load, fs);
+        return makeResolved(kind, def, () => guide);
+    }
+    return { version: 1, kind, def, operation: (m, o) => apidef.operationFacts(def, { m, o }) };
+}
+function optional(get) {
+    try {
+        return get();
+    }
+    catch {
+        return undefined;
+    }
+}
+// The guide a build unifies, read from what the build last wrote to disk.
+function projectGuide(root, load, fs) {
+    const file = (0, ledger_1.inside)(root, '.sdk/model/guide/guide.aontu', fs);
+    if (!fs.existsSync(file))
+        return undefined;
+    const { Aontu } = load('aontu');
+    try {
+        return new Aontu().generate(String(fs.readFileSync(file, 'utf8')), { path: file })?.guide;
+    }
+    catch (err) {
+        throw new Error('Unable to read the guide .sdk/model/guide/guide.aontu: ' + err.message);
+    }
 }
 // A recent sdkgen computes facts into the model, and its helpers read them.
 // A model read from sdk.json has none, so they are applied here first.

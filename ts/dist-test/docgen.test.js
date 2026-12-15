@@ -1236,6 +1236,63 @@ function stepScript(workflow, name) {
         f.clean();
     }
 });
+// The guide's contract security, which the definition does not declare.
+const GUIDE = "guide: entity: pet: path: '/pets/{id}': op: load: {\n  method: 'GET'\n  contract: security: [{ keyAuth: [] }]\n}\n";
+function guarded() {
+    const m = model();
+    const def = definitions.get(m);
+    def.components = { securitySchemes: { keyAuth: { type: 'apiKey', in: 'header', name: 'X-Key' } } };
+    const f = fixture(m);
+    f.write('.sdk/model/guide/guide.aontu', GUIDE);
+    const aontu = node_path_1.default.dirname(require.resolve('aontu/package.json'));
+    node_fs_1.default.symlinkSync(aontu, node_path_1.default.join(f.root, '.sdk/node_modules/aontu'), 'dir');
+    return f;
+}
+const siteOf = (root) => Object.fromEntries(walkFiles(node_path_1.default.join(root, 'docs')).map(p => [p, node_fs_1.default.readFileSync(node_path_1.default.join(root, 'docs', p), 'utf8')]));
+function walkFiles(dir, at = '') {
+    return node_fs_1.default.readdirSync(dir).sort().flatMap(n => node_fs_1.default.statSync(node_path_1.default.join(dir, n)).isDirectory() ? walkFiles(node_path_1.default.join(dir, n), at + n + '/') : [at + n]);
+}
+(0, node_test_1.test)('standalone generation reads the guide, as an SDK build does', async () => {
+    const built = guarded(), standalone = guarded();
+    try {
+        // What apidef publishes during an SDK build: the parsed definition, with
+        // the guide that build unifies from guide.aontu.
+        const { parse } = require('@voxgig/apidef');
+        const { makeResolved } = require('@voxgig/apidef/dist/resolved');
+        const { Aontu } = require('aontu');
+        const guidePath = node_path_1.default.join(built.root, '.sdk/model/guide/guide.aontu');
+        const guide = new Aontu().generate(GUIDE, { path: guidePath }).guide;
+        const def = await parse('OpenAPI', built.read('.sdk/def/' + built.m.def), {});
+        await (0, docgen_1.generate)({ folder: built.root, model: built.m, meta: { apidef: makeResolved('openapi3', def, () => guide) } });
+        standalone.write('.sdk/model/sdk.json', JSON.stringify(standalone.m));
+        const result = (0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' });
+        strict_1.default.equal(result.status, 0, result.stderr);
+        const page = built.read('docs/api/pet.html');
+        strict_1.default.match(page, /Authentication: API key in the header \(<code>keyAuth<\/code>\)/);
+        strict_1.default.deepEqual(siteOf(standalone.root), siteOf(built.root));
+        // Without the guide the definition alone says nothing about the route.
+        node_fs_1.default.rmSync(node_path_1.default.join(standalone.root, '.sdk/model/guide/guide.aontu'));
+        strict_1.default.equal((0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' }).status, 0);
+        strict_1.default.doesNotMatch(standalone.read('docs/api/pet.html'), /Authentication: API key/);
+    }
+    finally {
+        built.clean();
+        standalone.clean();
+    }
+});
+(0, node_test_1.test)('a guide that does not compile stops standalone generation and names the file', () => {
+    const f = guarded();
+    try {
+        f.write('.sdk/model/guide/guide.aontu', 'guide: x: 1\nguide: x: 2\n');
+        f.write('.sdk/model/sdk.json', JSON.stringify(f.m));
+        const result = (0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', f.root], { encoding: 'utf8' });
+        strict_1.default.notEqual(result.status, 0);
+        strict_1.default.match(result.stderr, /Unable to read the guide \.sdk\/model\/guide\/guide\.aontu/);
+    }
+    finally {
+        f.clean();
+    }
+});
 (0, node_test_1.test)('inactive editions do not require a specification', async () => {
     const f = fixture();
     try {

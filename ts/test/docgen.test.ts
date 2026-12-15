@@ -1141,6 +1141,60 @@ test('standalone CLI reads the local specification with compact model points', (
   } finally {f.clean()}
 })
 
+// The guide's contract security, which the definition does not declare.
+const GUIDE = "guide: entity: pet: path: '/pets/{id}': op: load: {\n  method: 'GET'\n  contract: security: [{ keyAuth: [] }]\n}\n"
+function guarded() {
+  const m = model()
+  const def = definitions.get(m)
+  def.components = { securitySchemes: { keyAuth: { type: 'apiKey', in: 'header', name: 'X-Key' } } }
+  const f = fixture(m)
+  f.write('.sdk/model/guide/guide.aontu', GUIDE)
+  const aontu = Path.dirname(require.resolve('aontu/package.json'))
+  Fs.symlinkSync(aontu, Path.join(f.root, '.sdk/node_modules/aontu'), 'dir')
+  return f
+}
+const siteOf = (root: string) => Object.fromEntries(walkFiles(Path.join(root, 'docs')).map(p => [p, Fs.readFileSync(Path.join(root, 'docs', p), 'utf8')]))
+function walkFiles(dir: string, at = ''): string[] {
+  return Fs.readdirSync(dir).sort().flatMap(n => Fs.statSync(Path.join(dir, n)).isDirectory() ? walkFiles(Path.join(dir, n), at + n + '/') : [at + n])
+}
+test('standalone generation reads the guide, as an SDK build does', async () => {
+  const built = guarded(), standalone = guarded()
+  try {
+    // What apidef publishes during an SDK build: the parsed definition, with
+    // the guide that build unifies from guide.aontu.
+    const { parse } = require('@voxgig/apidef')
+    const { makeResolved } = require('@voxgig/apidef/dist/resolved')
+    const { Aontu } = require('aontu')
+    const guidePath = Path.join(built.root, '.sdk/model/guide/guide.aontu')
+    const guide = new Aontu().generate(GUIDE, { path: guidePath }).guide
+    const def = await parse('OpenAPI', built.read('.sdk/def/' + built.m.def), {})
+    await generate({ folder: built.root, model: built.m, meta: { apidef: makeResolved('openapi3', def, () => guide) } })
+
+    standalone.write('.sdk/model/sdk.json', JSON.stringify(standalone.m))
+    const result = spawnSync(process.execPath, [Path.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' })
+    Assert.equal(result.status, 0, result.stderr)
+
+    const page = built.read('docs/api/pet.html')
+    Assert.match(page, /Authentication: API key in the header \(<code>keyAuth<\/code>\)/)
+    Assert.deepEqual(siteOf(standalone.root), siteOf(built.root))
+
+    // Without the guide the definition alone says nothing about the route.
+    Fs.rmSync(Path.join(standalone.root, '.sdk/model/guide/guide.aontu'))
+    Assert.equal(spawnSync(process.execPath, [Path.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' }).status, 0)
+    Assert.doesNotMatch(standalone.read('docs/api/pet.html'), /Authentication: API key/)
+  } finally { built.clean(); standalone.clean() }
+})
+test('a guide that does not compile stops standalone generation and names the file', () => {
+  const f = guarded()
+  try {
+    f.write('.sdk/model/guide/guide.aontu', 'guide: x: 1\nguide: x: 2\n')
+    f.write('.sdk/model/sdk.json', JSON.stringify(f.m))
+    const result = spawnSync(process.execPath, [Path.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', f.root], { encoding: 'utf8' })
+    Assert.notEqual(result.status, 0)
+    Assert.match(result.stderr, /Unable to read the guide \.sdk\/model\/guide\/guide\.aontu/)
+  } finally { f.clean() }
+})
+
 test('inactive editions do not require a specification', async () => {
   const f=fixture()
   try {

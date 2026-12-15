@@ -7,9 +7,15 @@ from apidef's resolved specification. SDK documentation components remain separa
 Model fields are keyed by name and use `n`, `h`, `t`, `r`, `a`, and `sh`.
 Operation points use `m`, `o`, and `a`. Embedded JSON contracts are not read.
 During an SDK build, docgen uses the resolved specification capability, including
-any guide overrides. Standalone `voxgig-docgen generate` parses the original
-`.sdk/def/<model.def>` file through the project's apidef installation. Use the
-normal SDK build when documentation must include guide overrides.
+any guide overrides. Standalone `voxgig-docgen generate`, which the
+documentation workflow runs, parses the original `.sdk/def/<model.def>` file
+through the project's apidef installation and applies the guide the same way:
+it unifies `.sdk/model/guide/guide.aontu` with the project's aontu, and each
+operation's `contract` there (its `security`, `parameters`, `requestBody` and
+`responses`) replaces what the definition says. The base guide that file
+includes is the one the last SDK build wrote. A guide that does not compile
+stops the run with the file named. An apidef older than 8.25, which has no
+guide resolver, gives the definition alone.
 
 | Edition | Default output | Content |
 | --- | --- | --- |
