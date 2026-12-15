@@ -101,6 +101,15 @@ function template(props, file, data) {
         return data[name];
     });
 }
+// A template added after a project installed its edition: the project's copy
+// where it has one, else the package's, so an older project still gets it.
+function editionFile(props, file) {
+    const own = (0, ledger_1.inside)(props.root, '.sdk/tm/edition/' + props.edition.name + '/' + file, props.fs);
+    if (props.fs.existsSync(own))
+        return String(props.fs.readFileSync(own, 'utf8'));
+    const shipped = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', props.edition.kind, file);
+    return node_fs_1.default.existsSync(shipped) ? node_fs_1.default.readFileSync(shipped, 'utf8') : '';
+}
 function styleFor(model, edition) {
     const common = model.main.kit.doc?.style ?? {}, own = edition.style ?? {};
     return { mode: 'light', font: 'Nunito, system-ui, sans-serif', mono: 'ui-monospace, monospace', logo: '', fontFile: '', headingFont: common.font || 'Nunito, system-ui, sans-serif', headingFontFile: '', monoFile: '', ...common, ...own,
@@ -222,7 +231,7 @@ function renderEdition(props) {
         put(path, template(props, 'summary.md', { content: content.markdown }), true, content.quotes);
     }
     else if (edition.kind === 'github-pages') {
-        const prefix = path + '/', own = authored(props), all = [...(0, content_1.pages)(v, examples), ...own.pages];
+        const prefix = path + '/', own = authored(props), all = [...(0, content_1.pages)(v, examples, editionFile(props, 'sdk-prompt.md')), ...own.pages];
         const seen = new Set();
         for (const page of all) {
             (0, ledger_1.relativePath)(page.path);
@@ -260,7 +269,7 @@ function renderEdition(props) {
             }), true, page.quotes);
         }
         put(prefix + '.nojekyll', '');
-        put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0, 15000) }))).replace(/</g, '\\u003c') + ';\n' + template(props, 'search.js', {}));
+        put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0, 15000) }))).replace(/</g, '\\u003c') + ';\n' + editionFile(props, 'copy.js') + template(props, 'search.js', {}));
     }
     else if (edition.kind === 'presentation') {
         const prefix = path + '/';

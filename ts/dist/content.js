@@ -21,6 +21,7 @@ exports.operationFacts = operationFacts;
 exports.slugFor = slugFor;
 exports.typeName = typeName;
 exports.setupText = setupText;
+exports.agentPrompt = agentPrompt;
 exports.pages = pages;
 exports.slideBodies = slideBodies;
 exports.slides = slides;
@@ -524,7 +525,44 @@ function setupText(c) {
         : c.required ? ' This client refuses to start without it, except in test mode.' : '';
     return read + note;
 }
-function pages(v, examples = {}) {
+// A prompt for a coding agent working in someone else's project: install this
+// SDK, construct the client as the setup fragment does, and make one call.
+function agentPrompt(v, target, setup, template) {
+    const c = (0, credential_1.credential)(v.model), lang = (0, examples_1.exampleLanguage)(target);
+    const indent = (text) => text.split('\n').map(line => line ? '    ' + line : line).join('\n');
+    const repo = repoLinkFor(v.model).url, branch = encodeURIComponent(v.kit.doc?.ci?.branch || 'main');
+    const dir = String(target.fact?.dir ?? target.name);
+    const folder = dir && '.' !== dir ? dir.split('/').map(encodeURIComponent).join('/') + '/' : '';
+    const doc = (file) => repo + '/blob/' + branch + '/' + folder + file;
+    const own = v.kit.doc?.target?.[target.name]?.install;
+    const install = own || (0, sdkgen_1.isPublished)(v.model, target.name) ? 'Run: ' + installation(v.model, target)
+        : 'It is not published to a package registry yet, so build it from the ' + (0, exports.code)(dir || '.') + ' directory of ' + repo + ', as its README describes.';
+    const credentialText = 'key' === c.shape
+        ? 'The client reads the API key from the ' + (0, exports.code)(c.env) + ' environment variable. Ask the user to set that variable, and never write the key into source, tests, or logs.'
+        : 'keyAndSecret' === c.shape
+            ? 'The client reads the API key from the ' + (0, exports.code)(c.env) + ' environment variable and the secret from ' + (0, exports.code)(c.secretEnv) +
+                '. Ask the user to set both, and never write either value into source, tests, or logs.'
+            : c.takes
+                ? 'The calls the API documents need no credential, so the client is created without one. If a later call needs it, pass it as the ' +
+                    (0, exports.code)(c.option) + ' option, read from the ' + (0, exports.code)(c.env) + ' environment variable, and never write it into source.'
+                : 'This API takes no credential, so pass no credential option to the client.';
+    const first = (0, examples_1.firstCall)(v.entities, v.kit.fact?.quick?.readme);
+    const example = first && lang ? (0, examples_1.opExample)(first.entity, lang, first.op) : '';
+    const call = !first ? 'Check the setup with one call, as the README\'s quick start shows.'
+        : 'Check the setup with one call to ' + (0, exports.code)(first.op) + ' on the ' + first.entity.Name + ' entity' +
+            (example ? ':\n\n' + indent(example) : ', as the README\'s quick start shows.');
+    const values = {
+        sdk: v.title, language: target.title || target.name, package: (0, exports.code)((0, sdkgen_1.packageName)(v.model, target.name)),
+        install, setup: setup ? indent(setup) : 'Construct it as the README\'s quick start shows.',
+        credential: credentialText, call, readme: doc('README.md'), reference: doc('REFERENCE.md'),
+    };
+    return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+        if (!(key in values))
+            throw new Error('Unknown SDK prompt template slot: ' + key);
+        return values[key];
+    }).trim();
+}
+function pages(v, examples = {}, prompt = '') {
     const out = [];
     const add = (path, title, group, body) => {
         const { markdown, quotes } = unmark('# ' + (0, exports.prose)(title) + '\n\n' + body + '\n');
@@ -570,6 +608,8 @@ function pages(v, examples = {}) {
             '', '## Features', '', ...features.map(f => '- [' + (0, exports.prose)(f.title || f.name) + '](../features/' + encodeURIComponent(f.name) + '.html)')];
         if (examples[target.name])
             text.push('', '## Set up the client', '', setupText(auth) + ' Use the API operation reference to supply input for each call.', '', fence(examples[target.name], detail.language || target.ext || target.name));
+        if (kind === 'sdk' && prompt)
+            text.push('', '## Set up with a coding agent', '', 'To add this SDK to a project with a coding agent, paste this prompt into the agent in that project. It installs the SDK package, not the generator that builds it.', fence(agentPrompt(v, target, examples[target.name] || '', prompt), 'text'));
         if (kind === 'sdk')
             text.push('', '## Client defaults', '', fence(JSON.stringify((0, sdk_reference_1.clientDefaults)(v.model, target), null, 2)));
         if (kind === 'mcp') {

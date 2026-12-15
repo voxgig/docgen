@@ -71,13 +71,30 @@ function requireHelpers(): void {
 
 export function entityExample(entity: any, lang: ExampleLang): string {
   requireHelpers()
+  return methodOps(entity).map(op => opExample(entity, lang, op)).join('\n')
+}
+
+export function opExample(entity: any, lang: ExampleLang, op: string): string {
+  requireHelpers()
   const idF = entityIdField(entity), entityVar = exampleVarName(entity.name, lang)
-  return methodOps(entity).map(op => {
-    const call: Call = primaryOpCall(lang, entity.Name, entityVar, op, idF, entity)
-    const idLit = idLiteral(entity, op, idF)
-    const arg = 'list' === op ? matchArg(lang, entity, op, idF, idLit) :
-      'update' === op || 'patch' === op ? updateArg(lang, entity, op, idF, idLit) : ''
-    if (arg && 'nil' !== arg) call.expr = withArg(lang, call.expr, arg)
-    return BINDING[lang]({ ...call, resultVar: resultName(op, entityVar) })
-  }).join('\n')
+  const call: Call = primaryOpCall(lang, entity.Name, entityVar, op, idF, entity)
+  const idLit = idLiteral(entity, op, idF)
+  const arg = 'list' === op ? matchArg(lang, entity, op, idF, idLit) :
+    'update' === op || 'patch' === op ? updateArg(lang, entity, op, idF, idLit) : ''
+  if (arg && 'nil' !== arg) call.expr = withArg(lang, call.expr, arg)
+  return BINDING[lang]({ ...call, resultVar: resultName(op, entityVar) })
+}
+
+// The README quick start's first call where recorded, else a list, else a load.
+export function firstCall(entities: any[], quick?: any): { entity: any, op: string } | undefined {
+  requireHelpers()
+  const recorded = quick?.calls?.[0]
+  const entity = recorded && entities.find(e => e.name === recorded.entity)
+  if (entity && methodOps(entity).includes(recorded.op)) return { entity, op: recorded.op }
+  for (const want of ['list', 'load', '']) for (const e of entities) {
+    const ops = methodOps(e)
+    const op = want ? ops.find(o => o === want) : ops[0]
+    if (op) return { entity: e, op }
+  }
+  return undefined
 }

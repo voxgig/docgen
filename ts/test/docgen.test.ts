@@ -561,6 +561,21 @@ test('a page generated from an unedited 0.30 setup template follows the credenti
     Assert.match(page, /This API takes no credential/)
   } finally { f.clean() }
 })
+test('an SDK page carries the agent prompt and every code block a copy button, even in a project installed before either', async () => {
+  const m = model()
+  const f = fixture(m)
+  try {
+    for (const file of ['sdk-prompt.md', 'copy.js']) Fs.rmSync(Path.join(f.root, '.sdk/tm/edition/github-pages', file))
+    await generate({ folder: f.root, model: m })
+    const page = f.read('docs/sdks/ts.html')
+    Assert.match(page, /<h2 id="set-up-with-a-coding-agent">Set up with a coding agent<\/h2>/)
+    Assert.match(page, /Add the Pet API SDK for TypeScript to this project/)
+    Assert.match(page, /PETSTORE_APIKEY/)
+    Assert.doesNotMatch(f.read('docs/tools/go-mcp.html'), /coding agent/)
+    Assert.match(f.read('docs/assets/search.js'), /className='copy'/)
+    Assert.match(page, /assets\/search\.js/)
+  } finally { f.clean() }
+})
 test('the entry gains the .aontu edition index once, whatever the .aon one says', () => {
   for (const [entry, before] of [
     ['sdk.aon', 'main: kit: {}\n@"edition/edition-index.aon"\n'],

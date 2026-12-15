@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EXAMPLE_LANGUAGES = void 0;
 exports.exampleLanguage = exampleLanguage;
 exports.entityExample = entityExample;
+exports.opExample = opExample;
+exports.firstCall = firstCall;
 const sdkgen_1 = require("@voxgig/sdkgen");
 // How each language binds a call's result. The call itself is sdkgen's
 // primaryOpCall, so the examples share its phrasing of a primary op call.
@@ -69,15 +71,33 @@ function requireHelpers() {
 }
 function entityExample(entity, lang) {
     requireHelpers();
+    return methodOps(entity).map(op => opExample(entity, lang, op)).join('\n');
+}
+function opExample(entity, lang, op) {
+    requireHelpers();
     const idF = (0, sdkgen_1.entityIdField)(entity), entityVar = (0, sdkgen_1.exampleVarName)(entity.name, lang);
-    return methodOps(entity).map(op => {
-        const call = (0, sdkgen_1.primaryOpCall)(lang, entity.Name, entityVar, op, idF, entity);
-        const idLit = (0, sdkgen_1.idLiteral)(entity, op, idF);
-        const arg = 'list' === op ? (0, sdkgen_1.matchArg)(lang, entity, op, idF, idLit) :
-            'update' === op || 'patch' === op ? updateArg(lang, entity, op, idF, idLit) : '';
-        if (arg && 'nil' !== arg)
-            call.expr = withArg(lang, call.expr, arg);
-        return BINDING[lang]({ ...call, resultVar: resultName(op, entityVar) });
-    }).join('\n');
+    const call = (0, sdkgen_1.primaryOpCall)(lang, entity.Name, entityVar, op, idF, entity);
+    const idLit = (0, sdkgen_1.idLiteral)(entity, op, idF);
+    const arg = 'list' === op ? (0, sdkgen_1.matchArg)(lang, entity, op, idF, idLit) :
+        'update' === op || 'patch' === op ? updateArg(lang, entity, op, idF, idLit) : '';
+    if (arg && 'nil' !== arg)
+        call.expr = withArg(lang, call.expr, arg);
+    return BINDING[lang]({ ...call, resultVar: resultName(op, entityVar) });
+}
+// The README quick start's first call where recorded, else a list, else a load.
+function firstCall(entities, quick) {
+    requireHelpers();
+    const recorded = quick?.calls?.[0];
+    const entity = recorded && entities.find(e => e.name === recorded.entity);
+    if (entity && methodOps(entity).includes(recorded.op))
+        return { entity, op: recorded.op };
+    for (const want of ['list', 'load', ''])
+        for (const e of entities) {
+            const ops = methodOps(e);
+            const op = want ? ops.find(o => o === want) : ops[0];
+            if (op)
+                return { entity: e, op };
+        }
+    return undefined;
 }
 //# sourceMappingURL=examples.js.map

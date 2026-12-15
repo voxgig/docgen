@@ -603,6 +603,25 @@ const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PA
         f.clean();
     }
 });
+(0, node_test_1.test)('an SDK page carries the agent prompt and every code block a copy button, even in a project installed before either', async () => {
+    const m = model();
+    const f = fixture(m);
+    try {
+        for (const file of ['sdk-prompt.md', 'copy.js'])
+            node_fs_1.default.rmSync(node_path_1.default.join(f.root, '.sdk/tm/edition/github-pages', file));
+        await (0, docgen_1.generate)({ folder: f.root, model: m });
+        const page = f.read('docs/sdks/ts.html');
+        strict_1.default.match(page, /<h2 id="set-up-with-a-coding-agent">Set up with a coding agent<\/h2>/);
+        strict_1.default.match(page, /Add the Pet API SDK for TypeScript to this project/);
+        strict_1.default.match(page, /PETSTORE_APIKEY/);
+        strict_1.default.doesNotMatch(f.read('docs/tools/go-mcp.html'), /coding agent/);
+        strict_1.default.match(f.read('docs/assets/search.js'), /className='copy'/);
+        strict_1.default.match(page, /assets\/search\.js/);
+    }
+    finally {
+        f.clean();
+    }
+});
 (0, node_test_1.test)('the entry gains the .aontu edition index once, whatever the .aon one says', () => {
     for (const [entry, before] of [
         ['sdk.aon', 'main: kit: {}\n@"edition/edition-index.aon"\n'],

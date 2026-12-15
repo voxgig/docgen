@@ -52,7 +52,8 @@ export type Section = {
 export declare function slugFor(text: string): string;
 export declare function typeName(schema: any): string;
 export declare function setupText(c: Credential): string;
-export declare function pages(v: ReturnType<typeof view>, examples?: Record<string, string>): Page[];
+export declare function agentPrompt(v: ReturnType<typeof view>, target: any, setup: string, template: string): string;
+export declare function pages(v: ReturnType<typeof view>, examples?: Record<string, string>, prompt?: string): Page[];
 export declare function slideBodies(v: ReturnType<typeof view>, example?: string): string[];
 export declare function slides(v: ReturnType<typeof view>, example?: string): string;
 export declare function quotedSlides(v: ReturnType<typeof view>, example?: string): Quoted;

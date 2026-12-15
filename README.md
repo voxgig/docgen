@@ -188,6 +188,31 @@ single string renders that string for every shape, as before 0.31. A
 language the project's file lacks falls back to the package's template, and
 an unedited copy of the file 0.30 shipped is replaced by the current one.
 
+### The coding-agent prompt
+
+Each SDK page of the website ends its setup with a section, "Set up with a
+coding agent", holding a prompt to paste into an agent working in another
+project. The prompt asks the agent to install that SDK's package, construct
+the client with the setup fragment above it, read the credential from the
+environment variable the fragment names (or pass none, for an API that takes
+none), make one call, and read the SDK's README and reference. It tells the
+agent not to install or run the SDK generator. The call is the first one the
+README's quick start makes, from `main.kit.fact.quick.readme.calls`, else a
+`list`, else a `load`; for TypeScript, JavaScript, Python, PHP, Ruby, Lua,
+and Go it is written out as code, and other languages name it.
+
+The wording is the template `.sdk/tm/edition/<name>/sdk-prompt.md`, with the
+slots `{{sdk}}`, `{{language}}`, `{{package}}`, `{{install}}`, `{{setup}}`,
+`{{credential}}`, `{{call}}`, `{{readme}}`, and `{{reference}}`. A project
+installed before the template existed uses the package's copy. Tool pages,
+such as an MCP server's, carry no prompt, and neither does the summary or the
+presentation: the summary covers every SDK at once, and a deck is shown
+rather than pasted from.
+
+Every code block on the website has a copy button, added by `copy.js`, which
+the site loads with its search script. A project whose `style.css` predates
+the button shows it unstyled above the block until that file is refreshed.
+
 Add handwritten Markdown under `.sdk/doc/content/`. Subdirectories and
 relative links are preserved under `docs/additional/`. Local images beside
 the Markdown are copied with it. Generated pages and assets are recorded
