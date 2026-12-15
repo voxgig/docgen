@@ -175,9 +175,9 @@ model records, so the website and the SDK's own README agree:
   and passes no options when no scheme is declared.
 
 The sentence above the fragment says which of these happened. An API whose
-documented calls need no credential gets a fragment without one and a
-sentence naming the option and the environment variable to use when a call
-does. The configuration section, the first-call guide, and the deck's
+quick-start calls need no credential, though others may, gets a fragment
+without one and a sentence naming the option and the environment variable to
+use for a call that needs it. The configuration section, the first-call guide, and the deck's
 authentication slide follow the same rule.
 
 `sdk-setup.json` holds, per language, a fragment for each shape: `none`,

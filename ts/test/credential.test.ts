@@ -8,6 +8,7 @@ import { view, pages, slides, setupText } from '../dist/content'
 import { setupExample } from '../dist/sdk-reference'
 import { credential } from '../dist/credential'
 import { checkText } from '../dist/docgen'
+import { withShape } from './shape'
 
 const PACKAGE = Path.resolve(__dirname, '..')
 const TEMPLATES: Record<string, any> = Object.fromEntries(['github-pages', 'presentation'].map(name =>
@@ -37,8 +38,9 @@ function model(shape: string, facts = true): any {
     entity: { pet: { name: 'pet', active: true, fields: {}, op: { list: { name: 'list', points: [{ m: 'GET', o: '/pets' }] } } } },
     target, feature: {}, doc: {},
   }
-  if (facts) kit.fact = { ...FACTS[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET', prefix: 'DEMO' } }
-  return { name: 'demo', main: { kit } }
+  const m = { name: 'demo', main: { kit } }
+  if (facts) withShape(m, { ...FACTS[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET', prefix: 'DEMO' } })
+  return m
 }
 const sdkPage = (m: any, lang: string, edition = 'github-pages') => {
   const examples = Object.fromEntries(LANGS.map(l => [l, setupExample(m, m.main.kit.target[l], TEMPLATES[edition])]))
@@ -54,7 +56,7 @@ test('the setup fragment and its sentence follow the credential the model record
 
     const optional = sdkPage(model('optional'), lang)
     const fragment = optional.slice(optional.indexOf('## Set up the client'))
-    assert.match(fragment, /The calls this API documents need no credential, so this setup fragment sets none\. The client also accepts one, as the `apikey` option; read it from the `DEMO_APIKEY` environment variable/)
+    assert.match(fragment, /The calls the quick start makes need no credential, so this setup fragment sets none\. The client also accepts one, as the `apikey` option, for a call that needs it; read it from the `DEMO_APIKEY` environment variable/)
     assert.doesNotMatch(fragment.slice(fragment.indexOf('```')), /apikey|DEMO_APIKEY/, lang)
 
     const required = sdkPage(model('required'), lang)
@@ -115,7 +117,7 @@ test('the deck tells the same story as the page', () => {
   assert.match(deck('none'), /The client takes no credential, so the constructor needs no options\./)
   assert.match(deck('none'), /These calls need no credential/)
   assert.doesNotMatch(deck('none'), /apikey/)
-  assert.match(deck('optional'), /The calls this API documents need no credential\. When one does, pass the `apikey` option/)
+  assert.match(deck('optional'), /The first calls need no credential\. For a call that does, pass the `apikey` option/)
   assert.match(deck('required'), /Pass the credential when you construct the client/)
   assert.match(deck('required'), /The credential is read from the environment/)
   assert.match(deck('basic'), /DEMO_SECRET/)

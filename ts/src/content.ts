@@ -527,8 +527,8 @@ function entityReference(entity: any, resolved: any, examples: string): { markdo
 export function setupText(c: Credential): string {
   const pair = (a: string, b: string) => code(a) + ' and ' + code(b)
   if ('none' === c.shape) return c.takes
-    ? 'The calls this API documents need no credential, so this setup fragment sets none. The client also accepts one, as the ' +
-      code(c.option) + ' option; read it from the ' + code(c.env) + ' environment variable rather than from source.'
+    ? 'The calls the quick start makes need no credential, so this setup fragment sets none. The client also accepts one, as the ' +
+      code(c.option) + ' option, for a call that needs it; read it from the ' + code(c.env) + ' environment variable rather than from source.'
     : 'This API takes no credential, so this setup fragment passes no options.'
   const read = 'keyAndSecret' === c.shape
     ? 'This setup fragment reads the credential from the ' + pair(c.env, c.secretEnv) +
@@ -559,7 +559,7 @@ export function agentPrompt(v: ReturnType<typeof view>, target: any, setup: stri
       ? 'The client reads the API key from the ' + code(c.env) + ' environment variable and the secret from ' + code(c.secretEnv) +
         '. Ask the user to set both, and never write either value into source, tests, or logs.'
       : c.takes
-        ? 'The calls the API documents need no credential, so the client is created without one. If a later call needs it, pass it as the ' +
+        ? 'The first call below needs no credential, so the client is created without one. If a later call needs it, pass it as the ' +
           code(c.option) + ' option, read from the ' + code(c.env) + ' environment variable, and never write it into source.'
         : 'This API takes no credential, so pass no credential option to the client.'
   const first = firstCall(v.entities, v.kit.fact?.quick?.readme)
@@ -720,7 +720,7 @@ function markedSlides(v: ReturnType<typeof view>, example = ''): string[] {
   chunks.push('Authentication\n\n' + (!auth.takes
     ? 'The client takes no credential, so the constructor needs no options.'
     : (scheme ? 'The API uses ' + code(scheme) + ' authentication. ' : '') + ('none' === auth.shape
-      ? 'The calls this API documents need no credential. When one does, pass the ' + code(auth.option) + ' option when you construct the client, and read it from the environment rather than from source.'
+      ? 'The first calls need no credential. For a call that does, pass the ' + code(auth.option) + ' option when you construct the client, and read it from the environment rather than from source.'
       : 'Pass the credential when you construct the client, and read it from the environment rather than from source.')))
 
   if (v.features.length) {

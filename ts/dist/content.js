@@ -512,8 +512,8 @@ function setupText(c) {
     const pair = (a, b) => (0, exports.code)(a) + ' and ' + (0, exports.code)(b);
     if ('none' === c.shape)
         return c.takes
-            ? 'The calls this API documents need no credential, so this setup fragment sets none. The client also accepts one, as the ' +
-                (0, exports.code)(c.option) + ' option; read it from the ' + (0, exports.code)(c.env) + ' environment variable rather than from source.'
+            ? 'The calls the quick start makes need no credential, so this setup fragment sets none. The client also accepts one, as the ' +
+                (0, exports.code)(c.option) + ' option, for a call that needs it; read it from the ' + (0, exports.code)(c.env) + ' environment variable rather than from source.'
             : 'This API takes no credential, so this setup fragment passes no options.';
     const read = 'keyAndSecret' === c.shape
         ? 'This setup fragment reads the credential from the ' + pair(c.env, c.secretEnv) +
@@ -543,7 +543,7 @@ function agentPrompt(v, target, setup, template) {
             ? 'The client reads the API key from the ' + (0, exports.code)(c.env) + ' environment variable and the secret from ' + (0, exports.code)(c.secretEnv) +
                 '. Ask the user to set both, and never write either value into source, tests, or logs.'
             : c.takes
-                ? 'The calls the API documents need no credential, so the client is created without one. If a later call needs it, pass it as the ' +
+                ? 'The first call below needs no credential, so the client is created without one. If a later call needs it, pass it as the ' +
                     (0, exports.code)(c.option) + ' option, read from the ' + (0, exports.code)(c.env) + ' environment variable, and never write it into source.'
                 : 'This API takes no credential, so pass no credential option to the client.';
     const first = (0, examples_1.firstCall)(v.entities, v.kit.fact?.quick?.readme);
@@ -695,7 +695,7 @@ function markedSlides(v, example = '') {
     chunks.push('Authentication\n\n' + (!auth.takes
         ? 'The client takes no credential, so the constructor needs no options.'
         : (scheme ? 'The API uses ' + (0, exports.code)(scheme) + ' authentication. ' : '') + ('none' === auth.shape
-            ? 'The calls this API documents need no credential. When one does, pass the ' + (0, exports.code)(auth.option) + ' option when you construct the client, and read it from the environment rather than from source.'
+            ? 'The first calls need no credential. For a call that does, pass the ' + (0, exports.code)(auth.option) + ' option when you construct the client, and read it from the environment rather than from source.'
             : 'Pass the credential when you construct the client, and read it from the environment rather than from source.')));
     if (v.features.length) {
         chunks.push('Features come with the SDK\n\n' +

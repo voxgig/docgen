@@ -8,6 +8,7 @@ import { packageName } from '@voxgig/sdkgen'
 import { view, pages } from '../dist/content'
 import { setupExample } from '../dist/sdk-reference'
 import { checkText } from '../dist/docgen'
+import { withShape } from './shape'
 
 const PACKAGE = Path.resolve(__dirname, '..')
 const TM = Path.join(PACKAGE, 'project/.sdk/tm/edition/github-pages')
@@ -27,13 +28,12 @@ function model(shape: string): any {
   const target: any = {}
   for (const name of LANGS) target[name] = { name, title: 'Lang ' + name, active: true, module: { name: 'demo' } }
   target['go-mcp'] = { name: 'go-mcp', title: 'MCP server', active: true, module: { name: 'demo' } }
-  return { name: 'demo', origin: 'acme', main: { kit: {
+  return withShape({ name: 'demo', origin: 'acme', main: { kit: {
     info: { title: 'Demo' },
     entity: { pet: { name: 'pet', active: true, fields: { id: { n: 'id', t: '`$STRING`', r: true } },
       op: { list: { name: 'list', points: [{ m: 'GET', o: '/pets' }] }, load: { name: 'load', points: [{ m: 'GET', o: '/pets/{id}' }] } } } },
     target, feature: {}, doc: {},
-    fact: { ...AUTH[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET' } },
-  } } }
+  } } }, { ...AUTH[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET' } })
 }
 function sitePages(m: any) {
   const examples = Object.fromEntries(Object.values<any>(m.main.kit.target).map(t => [t.name, setupExample(m, t, SETUP)]))

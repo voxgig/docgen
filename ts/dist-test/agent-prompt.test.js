@@ -12,6 +12,7 @@ const sdkgen_1 = require("@voxgig/sdkgen");
 const content_1 = require("../dist/content");
 const sdk_reference_1 = require("../dist/sdk-reference");
 const docgen_1 = require("../dist/docgen");
+const shape_1 = require("./shape");
 const PACKAGE = node_path_1.default.resolve(__dirname, '..');
 const TM = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition/github-pages');
 const SETUP = JSON.parse(node_fs_1.default.readFileSync(node_path_1.default.join(TM, 'sdk-setup.json'), 'utf8'));
@@ -29,13 +30,12 @@ function model(shape) {
     for (const name of LANGS)
         target[name] = { name, title: 'Lang ' + name, active: true, module: { name: 'demo' } };
     target['go-mcp'] = { name: 'go-mcp', title: 'MCP server', active: true, module: { name: 'demo' } };
-    return { name: 'demo', origin: 'acme', main: { kit: {
+    return (0, shape_1.withShape)({ name: 'demo', origin: 'acme', main: { kit: {
                 info: { title: 'Demo' },
                 entity: { pet: { name: 'pet', active: true, fields: { id: { n: 'id', t: '`$STRING`', r: true } },
                         op: { list: { name: 'list', points: [{ m: 'GET', o: '/pets' }] }, load: { name: 'load', points: [{ m: 'GET', o: '/pets/{id}' }] } } } },
                 target, feature: {}, doc: {},
-                fact: { ...AUTH[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET' } },
-            } } };
+            } } }, { ...AUTH[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET' } });
 }
 function sitePages(m) {
     const examples = Object.fromEntries(Object.values(m.main.kit.target).map(t => [t.name, (0, sdk_reference_1.setupExample)(m, t, SETUP)]));

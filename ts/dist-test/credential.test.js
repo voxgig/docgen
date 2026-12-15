@@ -12,6 +12,7 @@ const content_1 = require("../dist/content");
 const sdk_reference_1 = require("../dist/sdk-reference");
 const credential_1 = require("../dist/credential");
 const docgen_1 = require("../dist/docgen");
+const shape_1 = require("./shape");
 const PACKAGE = node_path_1.default.resolve(__dirname, '..');
 const TEMPLATES = Object.fromEntries(['github-pages', 'presentation'].map(name => [name, JSON.parse(node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json'), 'utf8'))]));
 const LANGS = Object.keys(TEMPLATES['github-pages']);
@@ -38,9 +39,10 @@ function model(shape, facts = true) {
         entity: { pet: { name: 'pet', active: true, fields: {}, op: { list: { name: 'list', points: [{ m: 'GET', o: '/pets' }] } } } },
         target, feature: {}, doc: {},
     };
+    const m = { name: 'demo', main: { kit } };
     if (facts)
-        kit.fact = { ...FACTS[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET', prefix: 'DEMO' } };
-    return { name: 'demo', main: { kit } };
+        (0, shape_1.withShape)(m, { ...FACTS[shape], env: { apikey: 'DEMO_APIKEY', secret: 'DEMO_SECRET', prefix: 'DEMO' } });
+    return m;
 }
 const sdkPage = (m, lang, edition = 'github-pages') => {
     const examples = Object.fromEntries(LANGS.map(l => [l, (0, sdk_reference_1.setupExample)(m, m.main.kit.target[l], TEMPLATES[edition])]));
@@ -54,7 +56,7 @@ const sdkPage = (m, lang, edition = 'github-pages') => {
         strict_1.default.match(none, /Set the server URL for your environment\./);
         const optional = sdkPage(model('optional'), lang);
         const fragment = optional.slice(optional.indexOf('## Set up the client'));
-        strict_1.default.match(fragment, /The calls this API documents need no credential, so this setup fragment sets none\. The client also accepts one, as the `apikey` option; read it from the `DEMO_APIKEY` environment variable/);
+        strict_1.default.match(fragment, /The calls the quick start makes need no credential, so this setup fragment sets none\. The client also accepts one, as the `apikey` option, for a call that needs it; read it from the `DEMO_APIKEY` environment variable/);
         strict_1.default.doesNotMatch(fragment.slice(fragment.indexOf('```')), /apikey|DEMO_APIKEY/, lang);
         const required = sdkPage(model('required'), lang);
         strict_1.default.match(required, /reads the credential from the `DEMO_APIKEY` environment variable and passes it as the `apikey` option\. This client refuses to start without it, except in test mode\./);
@@ -119,7 +121,7 @@ const sdkPage = (m, lang, edition = 'github-pages') => {
     strict_1.default.match(deck('none'), /The client takes no credential, so the constructor needs no options\./);
     strict_1.default.match(deck('none'), /These calls need no credential/);
     strict_1.default.doesNotMatch(deck('none'), /apikey/);
-    strict_1.default.match(deck('optional'), /The calls this API documents need no credential\. When one does, pass the `apikey` option/);
+    strict_1.default.match(deck('optional'), /The first calls need no credential\. For a call that does, pass the `apikey` option/);
     strict_1.default.match(deck('required'), /Pass the credential when you construct the client/);
     strict_1.default.match(deck('required'), /The credential is read from the environment/);
     strict_1.default.match(deck('basic'), /DEMO_SECRET/);
