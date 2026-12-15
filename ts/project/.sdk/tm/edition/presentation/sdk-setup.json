@@ -1,25 +1,117 @@
 {
-  "ts": "import { {{Name}}SDK } from '{{package}}'\n\nconst client = new {{Name}}SDK({ apikey: process.env.{{env}} })",
-  "js": "const { {{Name}}SDK } = require('{{package}}')\n\nconst client = new {{Name}}SDK({ apikey: process.env.{{env}} })",
-  "go": "package main\n\nimport (\n    \"os\"\n    sdk \"{{goModule}}\"\n)\n\nfunc main() {\n    client := sdk.New{{Name}}SDK(map[string]any{\"apikey\": os.Getenv(\"{{env}}\")})\n    _ = client\n}",
-  "py": "import os\nfrom {{pyModule}} import {{Name}}SDK\n\nclient = {{Name}}SDK({\"apikey\": os.environ.get(\"{{env}}\")})",
-  "php": "<?php\nrequire_once '{{name}}_sdk.php';\n$client = new {{Name}}SDK([\"apikey\" => getenv(\"{{env}}\")]);",
-  "rb": "require_relative \"{{Name}}_sdk\"\nclient = {{Name}}SDK.new({\"apikey\" => ENV[\"{{env}}\"]})",
-  "lua": "local sdk = require(\"{{name}}_sdk\")\nlocal client = sdk.new({apikey = os.getenv(\"{{env}}\")})",
-  "java": "import voxgig.{{lower}}sdk.core.{{Name}}SDK;\nimport java.util.Map;\n\nMap<String, Object> options = new java.util.LinkedHashMap<>();\noptions.put(\"apikey\", System.getenv(\"{{env}}\"));\n{{Name}}SDK client = new {{Name}}SDK(options);",
-  "csharp": "using System;\nusing System.Collections.Generic;\nusing {{Name}}Sdk;\n\nvar client = new {{Name}}SDK(new Dictionary<string, object?> {\n    [\"apikey\"] = Environment.GetEnvironmentVariable(\"{{env}}\"),\n});",
-  "cpp": "#include <cstdlib>\n#include \"core/sdk.hpp\"\n\nusing namespace sdk;\nconst char* apikey = std::getenv(\"{{env}}\");\nauto client = std::make_shared<{{Name}}SDK>(vmap({\n    {\"apikey\", Value(apikey ? apikey : \"\")},\n}));",
-  "c": "#include <stdlib.h>\n#include \"core/api.h\"\n\n{{Name}}SDK* client = {{lower}}_sdk_new(cmap(1,\n    \"apikey\", v_str(getenv(\"{{env}}\"))));",
-  "rust": "use {{pyModule}}::{jo, {{Name}}SDK, Value};\n\nlet client = {{Name}}SDK::new(jo(vec![\n    (\"apikey\", Value::str(std::env::var(\"{{env}}\").unwrap_or_default())),\n]));",
-  "kotlin": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval client = {{Name}}SDK(mutableMapOf<String, Any?>(\n    \"apikey\" to System.getenv(\"{{env}}\"),\n))",
-  "scala": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval options = new java.util.LinkedHashMap[String, Object]()\noptions.put(\"apikey\", System.getenv(\"{{env}}\"))\nval client = new {{Name}}SDK(options)",
-  "swift": "import Foundation\nimport {{Name}}Sdk\n\nlet options = VMap()\noptions.entries[\"apikey\"] = .string(\n    ProcessInfo.processInfo.environment[\"{{env}}\"] ?? \"\")\nlet client = {{Name}}SDK(options)",
-  "dart": "import 'dart:io';\nimport 'package:{{pyModule}}/{{Name}}SDK.dart';\n\nfinal client = {{Name}}SDK({'apikey': Platform.environment['{{env}}']});",
-  "elixir": "alias {{Name}}.Helpers, as: H\nsdk = {{Name}}.new(H.deep(%{\"apikey\" => System.get_env(\"{{env}}\")))",
-  "clojure": "(require '[sdk.api :as api] '[voxgig.struct :as vs])\n(def client (api/make-sdk (vs/jm \"apikey\" (System/getenv \"{{env}}\"))))",
-  "haskell": "import System.Environment (lookupEnv)\nimport qualified SdkClient as Sdk\nimport VoxgigStruct (Value (..))\nimport SdkHelpers (jo)\n\nmain :: IO ()\nmain = do\n  mkey <- lookupEnv \"{{env}}\"\n  opts <- jo [(\"apikey\", maybe VNoval VStr mkey)]\n  sdk <- Sdk.newSdk opts\n  pure ()",
-  "ocaml": "open Voxgig_struct\nopen Sdk_helpers\n\nlet client = Sdk_client.make (jo [(\"apikey\", Str (Sys.getenv \"{{env}}\"))])",
-  "perl": "use lib 'lib';\nuse {{Name}}SDK;\n\nmy $client = {{Name}}SDK->new({'apikey' => $ENV{'{{env}}'}});",
-  "zig": "const std = @import(\"std\");\nconst sdk = @import(\"sdk\");\nconst h = sdk.h;\n\nconst client = sdk.{{Name}}SDK.new(h.jo(&.{\n    .{ \"apikey\", h.vstr(std.posix.getenv(\"{{env}}\") orelse \"\") },\n}));",
-  "lean": "import SdkClient\nopen VoxgigStruct\n\ndef main : IO Unit := do\n  let ctx \u2190 mkCtx\n  (do\n    let opts \u2190 newMap #[(\"apikey\", .str (\u2190 IO.getEnv \"{{env}}\").getD \"\")]\n    let sdk \u2190 Sdk.newSdk opts\n    pure ()\n  ).run ctx"
+  "ts": {
+    "none": "import { {{Name}}SDK } from '{{package}}'\n\nconst client = new {{Name}}SDK()",
+    "key": "import { {{Name}}SDK } from '{{package}}'\n\nconst client = new {{Name}}SDK({ {{option}}: process.env.{{env}} })",
+    "keyAndSecret": "import { {{Name}}SDK } from '{{package}}'\n\nconst client = new {{Name}}SDK({\n  {{option}}: process.env.{{env}},\n  {{secretOption}}: process.env.{{secretEnv}},\n})"
+  },
+  "js": {
+    "none": "const { {{Name}}SDK } = require('{{package}}')\n\nconst client = new {{Name}}SDK()",
+    "key": "const { {{Name}}SDK } = require('{{package}}')\n\nconst client = new {{Name}}SDK({ {{option}}: process.env.{{env}} })",
+    "keyAndSecret": "const { {{Name}}SDK } = require('{{package}}')\n\nconst client = new {{Name}}SDK({\n  {{option}}: process.env.{{env}},\n  {{secretOption}}: process.env.{{secretEnv}},\n})"
+  },
+  "go": {
+    "none": "package main\n\nimport (\n    sdk \"{{goModule}}\"\n)\n\nfunc main() {\n    client, err := sdk.New()\n    if err != nil {\n        panic(err)\n    }\n    _ = client\n}",
+    "key": "package main\n\nimport (\n    \"os\"\n\n    sdk \"{{goModule}}\"\n)\n\nfunc main() {\n    client, err := sdk.New{{Name}}SDK(map[string]any{\n        \"{{option}}\": os.Getenv(\"{{env}}\"),\n    })\n    if err != nil {\n        panic(err)\n    }\n    _ = client\n}",
+    "keyAndSecret": "package main\n\nimport (\n    \"os\"\n\n    sdk \"{{goModule}}\"\n)\n\nfunc main() {\n    client, err := sdk.New{{Name}}SDK(map[string]any{\n        \"{{option}}\": os.Getenv(\"{{env}}\"),\n        \"{{secretOption}}\": os.Getenv(\"{{secretEnv}}\"),\n    })\n    if err != nil {\n        panic(err)\n    }\n    _ = client\n}"
+  },
+  "py": {
+    "none": "from {{pyModule}} import {{Name}}SDK\n\nclient = {{Name}}SDK()",
+    "key": "import os\n\nfrom {{pyModule}} import {{Name}}SDK\n\nclient = {{Name}}SDK({\n    \"{{option}}\": os.environ.get(\"{{env}}\"),\n})",
+    "keyAndSecret": "import os\n\nfrom {{pyModule}} import {{Name}}SDK\n\nclient = {{Name}}SDK({\n    \"{{option}}\": os.environ.get(\"{{env}}\"),\n    \"{{secretOption}}\": os.environ.get(\"{{secretEnv}}\"),\n})"
+  },
+  "php": {
+    "none": "<?php\nrequire_once '{{name}}_sdk.php';\n\n$client = new {{Name}}SDK();",
+    "key": "<?php\nrequire_once '{{name}}_sdk.php';\n\n$client = new {{Name}}SDK([\n    \"{{option}}\" => getenv(\"{{env}}\"),\n]);",
+    "keyAndSecret": "<?php\nrequire_once '{{name}}_sdk.php';\n\n$client = new {{Name}}SDK([\n    \"{{option}}\" => getenv(\"{{env}}\"),\n    \"{{secretOption}}\" => getenv(\"{{secretEnv}}\"),\n]);"
+  },
+  "rb": {
+    "none": "require_relative \"{{Name}}_sdk\"\n\nclient = {{Name}}SDK.new",
+    "key": "require_relative \"{{Name}}_sdk\"\n\nclient = {{Name}}SDK.new({\n  \"{{option}}\" => ENV[\"{{env}}\"],\n})",
+    "keyAndSecret": "require_relative \"{{Name}}_sdk\"\n\nclient = {{Name}}SDK.new({\n  \"{{option}}\" => ENV[\"{{env}}\"],\n  \"{{secretOption}}\" => ENV[\"{{secretEnv}}\"],\n})"
+  },
+  "lua": {
+    "none": "local sdk = require(\"{{name}}_sdk\")\n\nlocal client = sdk.new()",
+    "key": "local sdk = require(\"{{name}}_sdk\")\n\nlocal client = sdk.new({\n  {{option}} = os.getenv(\"{{env}}\"),\n})",
+    "keyAndSecret": "local sdk = require(\"{{name}}_sdk\")\n\nlocal client = sdk.new({\n  {{option}} = os.getenv(\"{{env}}\"),\n  {{secretOption}} = os.getenv(\"{{secretEnv}}\"),\n})"
+  },
+  "java": {
+    "none": "import voxgig.{{lower}}sdk.core.{{Name}}SDK;\n\n{{Name}}SDK client = new {{Name}}SDK();",
+    "key": "import voxgig.{{lower}}sdk.core.{{Name}}SDK;\nimport java.util.Map;\n\nMap<String, Object> options = new java.util.LinkedHashMap<>();\noptions.put(\"{{option}}\", System.getenv(\"{{env}}\"));\n{{Name}}SDK client = new {{Name}}SDK(options);",
+    "keyAndSecret": "import voxgig.{{lower}}sdk.core.{{Name}}SDK;\nimport java.util.Map;\n\nMap<String, Object> options = new java.util.LinkedHashMap<>();\noptions.put(\"{{option}}\", System.getenv(\"{{env}}\"));\noptions.put(\"{{secretOption}}\", System.getenv(\"{{secretEnv}}\"));\n{{Name}}SDK client = new {{Name}}SDK(options);"
+  },
+  "csharp": {
+    "none": "using {{Name}}Sdk;\n\nvar client = new {{Name}}SDK();",
+    "key": "using System;\nusing System.Collections.Generic;\nusing {{Name}}Sdk;\n\nvar client = new {{Name}}SDK(new Dictionary<string, object?> {\n    [\"{{option}}\"] = Environment.GetEnvironmentVariable(\"{{env}}\"),\n});",
+    "keyAndSecret": "using System;\nusing System.Collections.Generic;\nusing {{Name}}Sdk;\n\nvar client = new {{Name}}SDK(new Dictionary<string, object?> {\n    [\"{{option}}\"] = Environment.GetEnvironmentVariable(\"{{env}}\"),\n    [\"{{secretOption}}\"] = Environment.GetEnvironmentVariable(\"{{secretEnv}}\"),\n});"
+  },
+  "cpp": {
+    "none": "#include \"core/sdk.hpp\"\n\nusing namespace sdk;\nauto client = {{Name}}SDK::create();",
+    "key": "#include <cstdlib>\n#include \"core/sdk.hpp\"\n\nusing namespace sdk;\nconst char* {{option}} = std::getenv(\"{{env}}\");\nauto client = std::make_shared<{{Name}}SDK>(vmap({\n    {\"{{option}}\", Value({{option}} ? {{option}} : \"\")},\n}));",
+    "keyAndSecret": "#include <cstdlib>\n#include \"core/sdk.hpp\"\n\nusing namespace sdk;\nconst char* {{option}} = std::getenv(\"{{env}}\");\nconst char* {{secretOption}} = std::getenv(\"{{secretEnv}}\");\nauto client = std::make_shared<{{Name}}SDK>(vmap({\n    {\"{{option}}\", Value({{option}} ? {{option}} : \"\")},\n    {\"{{secretOption}}\", Value({{secretOption}} ? {{secretOption}} : \"\")},\n}));"
+  },
+  "c": {
+    "none": "#include <stdio.h>\n#include <stdlib.h>\n#include \"core/api.h\"\n\nPNError* err = NULL;\n{{Name}}SDK* client = {{lower}}_sdk_new(NULL, &err);\nif (NULL == client) {\n    fprintf(stderr, \"%s\\n\", err->msg);\n    exit(1);\n}",
+    "key": "#include <stdio.h>\n#include <stdlib.h>\n#include \"core/api.h\"\n\nPNError* err = NULL;\n{{Name}}SDK* client = {{lower}}_sdk_new(cmap(1,\n    \"{{option}}\", v_str(getenv(\"{{env}}\"))), &err);\nif (NULL == client) {\n    fprintf(stderr, \"%s\\n\", err->msg);\n    exit(1);\n}",
+    "keyAndSecret": "#include <stdio.h>\n#include <stdlib.h>\n#include \"core/api.h\"\n\nPNError* err = NULL;\n{{Name}}SDK* client = {{lower}}_sdk_new(cmap(2,\n    \"{{option}}\", v_str(getenv(\"{{env}}\")),\n    \"{{secretOption}}\", v_str(getenv(\"{{secretEnv}}\"))), &err);\nif (NULL == client) {\n    fprintf(stderr, \"%s\\n\", err->msg);\n    exit(1);\n}"
+  },
+  "rust": {
+    "none": "use {{pyModule}}::{{{Name}}SDK, Value};\n\nlet client = {{Name}}SDK::new(Value::Noval)\n    .expect(\"valid client options\");",
+    "key": "use {{pyModule}}::{jo, {{Name}}SDK, Value};\n\nlet client = {{Name}}SDK::new(jo(vec![\n    (\"{{option}}\", Value::str(std::env::var(\"{{env}}\").unwrap_or_default())),\n]))\n    .expect(\"valid client options\");",
+    "keyAndSecret": "use {{pyModule}}::{jo, {{Name}}SDK, Value};\n\nlet client = {{Name}}SDK::new(jo(vec![\n    (\"{{option}}\", Value::str(std::env::var(\"{{env}}\").unwrap_or_default())),\n    (\"{{secretOption}}\", Value::str(std::env::var(\"{{secretEnv}}\").unwrap_or_default())),\n]))\n    .expect(\"valid client options\");"
+  },
+  "kotlin": {
+    "none": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval client = {{Name}}SDK()",
+    "key": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval client = {{Name}}SDK(mutableMapOf<String, Any?>(\n    \"{{option}}\" to System.getenv(\"{{env}}\"),\n))",
+    "keyAndSecret": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval client = {{Name}}SDK(mutableMapOf<String, Any?>(\n    \"{{option}}\" to System.getenv(\"{{env}}\"),\n    \"{{secretOption}}\" to System.getenv(\"{{secretEnv}}\"),\n))"
+  },
+  "scala": {
+    "none": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval client = new {{Name}}SDK()",
+    "key": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval options = new java.util.LinkedHashMap[String, Object]()\noptions.put(\"{{option}}\", System.getenv(\"{{env}}\"))\nval client = new {{Name}}SDK(options)",
+    "keyAndSecret": "import voxgig.{{lower}}sdk.core.{{Name}}SDK\n\nval options = new java.util.LinkedHashMap[String, Object]()\noptions.put(\"{{option}}\", System.getenv(\"{{env}}\"))\noptions.put(\"{{secretOption}}\", System.getenv(\"{{secretEnv}}\"))\nval client = new {{Name}}SDK(options)"
+  },
+  "swift": {
+    "none": "import {{Name}}Sdk\n\nlet client = {{Name}}SDK()",
+    "key": "import Foundation\nimport {{Name}}Sdk\n\nlet options = VMap()\noptions.entries[\"{{option}}\"] = .string(\n    ProcessInfo.processInfo.environment[\"{{env}}\"] ?? \"\")\nlet client = {{Name}}SDK(options)",
+    "keyAndSecret": "import Foundation\nimport {{Name}}Sdk\n\nlet options = VMap()\noptions.entries[\"{{option}}\"] = .string(\n    ProcessInfo.processInfo.environment[\"{{env}}\"] ?? \"\")\noptions.entries[\"{{secretOption}}\"] = .string(\n    ProcessInfo.processInfo.environment[\"{{secretEnv}}\"] ?? \"\")\nlet client = {{Name}}SDK(options)"
+  },
+  "dart": {
+    "none": "import 'package:{{pyModule}}/{{Name}}SDK.dart';\n\nfinal client = {{Name}}SDK();",
+    "key": "import 'dart:io';\nimport 'package:{{pyModule}}/{{Name}}SDK.dart';\n\nfinal client = {{Name}}SDK({\n  '{{option}}': Platform.environment['{{env}}'],\n});",
+    "keyAndSecret": "import 'dart:io';\nimport 'package:{{pyModule}}/{{Name}}SDK.dart';\n\nfinal client = {{Name}}SDK({\n  '{{option}}': Platform.environment['{{env}}'],\n  '{{secretOption}}': Platform.environment['{{secretEnv}}'],\n});"
+  },
+  "elixir": {
+    "none": "client = {{Name}}.new()",
+    "key": "alias {{Name}}.Helpers, as: H\n\nclient =\n  {{Name}}.new(\n    H.deep(%{\n      \"{{option}}\" => System.get_env(\"{{env}}\")\n    })\n  )",
+    "keyAndSecret": "alias {{Name}}.Helpers, as: H\n\nclient =\n  {{Name}}.new(\n    H.deep(%{\n      \"{{option}}\" => System.get_env(\"{{env}}\"),\n      \"{{secretOption}}\" => System.get_env(\"{{secretEnv}}\")\n    })\n  )"
+  },
+  "clojure": {
+    "none": "(require '[sdk.api :as api])\n\n(def client (api/make-sdk nil))",
+    "key": "(require '[sdk.api :as api] '[voxgig.struct :as vs])\n\n(def client\n  (api/make-sdk\n    (vs/jm \"{{option}}\" (System/getenv \"{{env}}\"))))",
+    "keyAndSecret": "(require '[sdk.api :as api] '[voxgig.struct :as vs])\n\n(def client\n  (api/make-sdk\n    (vs/jm \"{{option}}\" (System/getenv \"{{env}}\")\n           \"{{secretOption}}\" (System/getenv \"{{secretEnv}}\"))))"
+  },
+  "haskell": {
+    "none": "import qualified SdkClient as Sdk\n\nmain :: IO ()\nmain = do\n  sdk <- Sdk.newSdk0\n  pure ()",
+    "key": "import System.Environment (lookupEnv)\nimport qualified SdkClient as Sdk\nimport VoxgigStruct (Value (..))\nimport SdkHelpers (jo)\n\nmain :: IO ()\nmain = do\n  mkey <- lookupEnv \"{{env}}\"\n  opts <- jo [(\"{{option}}\", maybe VNoval VStr mkey)]\n  sdk <- Sdk.newSdk opts\n  pure ()",
+    "keyAndSecret": "import System.Environment (lookupEnv)\nimport qualified SdkClient as Sdk\nimport VoxgigStruct (Value (..))\nimport SdkHelpers (jo)\n\nmain :: IO ()\nmain = do\n  mkey <- lookupEnv \"{{env}}\"\n  msecret <- lookupEnv \"{{secretEnv}}\"\n  opts <- jo [(\"{{option}}\", maybe VNoval VStr mkey), (\"{{secretOption}}\", maybe VNoval VStr msecret)]\n  sdk <- Sdk.newSdk opts\n  pure ()"
+  },
+  "ocaml": {
+    "none": "let client = Sdk_client.make0 ()",
+    "key": "open Voxgig_struct\nopen Sdk_helpers\n\nlet client =\n  Sdk_client.make\n    (jo [ (\"{{option}}\", Str (Sys.getenv \"{{env}}\")) ])",
+    "keyAndSecret": "open Voxgig_struct\nopen Sdk_helpers\n\nlet client =\n  Sdk_client.make\n    (jo [ (\"{{option}}\", Str (Sys.getenv \"{{env}}\"));\n         (\"{{secretOption}}\", Str (Sys.getenv \"{{secretEnv}}\")) ])"
+  },
+  "perl": {
+    "none": "use lib 'lib';\nuse {{Name}}SDK;\n\nmy $client = {{Name}}SDK->new;",
+    "key": "use lib 'lib';\nuse {{Name}}SDK;\n\nmy $client = {{Name}}SDK->new({\n    '{{option}}' => $ENV{'{{env}}'},\n});",
+    "keyAndSecret": "use lib 'lib';\nuse {{Name}}SDK;\n\nmy $client = {{Name}}SDK->new({\n    '{{option}}' => $ENV{'{{env}}'},\n    '{{secretOption}}' => $ENV{'{{secretEnv}}'},\n});"
+  },
+  "zig": {
+    "none": "const std = @import(\"std\");\nconst sdk = @import(\"sdk\");\nconst h = sdk.h;\n\nconst client = switch (sdk.{{Name}}SDK.new(h.vnull())) {\n    .ok => |c| c,\n    .err => |e| std.debug.panic(\"{s}\", .{e.msg}),\n};",
+    "key": "const std = @import(\"std\");\nconst sdk = @import(\"sdk\");\nconst h = sdk.h;\n\n// init is the std.process.Init that main receives.\nconst client = switch (sdk.{{Name}}SDK.new(h.jo(&.{\n    .{ \"{{option}}\", h.vstr(init.environ_map.get(\"{{env}}\") orelse \"\") },\n}))) {\n    .ok => |c| c,\n    .err => |e| std.debug.panic(\"{s}\", .{e.msg}),\n};",
+    "keyAndSecret": "const std = @import(\"std\");\nconst sdk = @import(\"sdk\");\nconst h = sdk.h;\n\n// init is the std.process.Init that main receives.\nconst client = switch (sdk.{{Name}}SDK.new(h.jo(&.{\n    .{ \"{{option}}\", h.vstr(init.environ_map.get(\"{{env}}\") orelse \"\") },\n    .{ \"{{secretOption}}\", h.vstr(init.environ_map.get(\"{{secretEnv}}\") orelse \"\") },\n}))) {\n    .ok => |c| c,\n    .err => |e| std.debug.panic(\"{s}\", .{e.msg}),\n};"
+  },
+  "lean": {
+    "none": "import SdkClient\nopen VoxgigStruct\n\ndef main : IO Unit := do\n  let ctx ← mkCtx\n  (do\n    let sdk ← Sdk.newSdk (← emptyMap)\n    pure ()\n  ).run ctx",
+    "key": "import SdkClient\nopen VoxgigStruct\n\ndef main : IO Unit := do\n  let ctx ← mkCtx\n  (do\n    let sdk ← Sdk.newSdk (← newMap #[\n      (\"{{option}}\", .str ((← IO.getEnv \"{{env}}\").getD \"\"))])\n    pure ()\n  ).run ctx",
+    "keyAndSecret": "import SdkClient\nopen VoxgigStruct\n\ndef main : IO Unit := do\n  let ctx ← mkCtx\n  (do\n    let sdk ← Sdk.newSdk (← newMap #[\n      (\"{{option}}\", .str ((← IO.getEnv \"{{env}}\").getD \"\")),\n      (\"{{secretOption}}\", .str ((← IO.getEnv \"{{secretEnv}}\").getD \"\"))])\n    pure ()\n  ).run ctx"
+  }
 }

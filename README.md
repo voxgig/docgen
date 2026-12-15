@@ -7,9 +7,15 @@ from apidef's resolved specification. SDK documentation components remain separa
 Model fields are keyed by name and use `n`, `h`, `t`, `r`, `a`, and `sh`.
 Operation points use `m`, `o`, and `a`. Embedded JSON contracts are not read.
 During an SDK build, docgen uses the resolved specification capability, including
-any guide overrides. Standalone `voxgig-docgen generate` parses the original
-`.sdk/def/<model.def>` file through the project's apidef installation. Use the
-normal SDK build when documentation must include guide overrides.
+any guide overrides. Standalone `voxgig-docgen generate`, which the
+documentation workflow runs, parses the original `.sdk/def/<model.def>` file
+through the project's apidef installation and applies the guide the same way:
+it unifies `.sdk/model/guide/guide.aontu` with the project's aontu, and each
+operation's `contract` there (its `security`, `parameters`, `requestBody` and
+`responses`) replaces what the definition says. The base guide that file
+includes is the one the last SDK build wrote. A guide that does not compile
+stops the run with the file named. An apidef older than 8.25, which has no
+guide resolver, gives the definition alone.
 
 | Edition | Default output | Content |
 | --- | --- | --- |
@@ -151,6 +157,61 @@ Jostraca writes the generated text. Edit the templates to change page
 layout, navigation, styles, or the presentation structure, then regenerate.
 The website's `page.html` uses named slots such as `{{content}}`, `{{nav}}`,
 `{{title}}`, and `{{base}}`. SDK setup fragments live in `sdk-setup.json`.
+
+### The setup fragment and the credential
+
+Each SDK page shows how to construct the client, and the deck shows the same
+fragment for TypeScript. What the fragment passes follows the credential the
+model records, so the website and the SDK's own README agree:
+
+- With sdkgen's facts in the model, the fragment sets the credential exactly
+  when `main.kit.fact.quick.readme.key` says the README's quick start does,
+  and the secret too when `main.kit.fact.auth.secret` is set. The option names
+  come from `main.kit.fact.auth.needs`, and the environment variable names
+  from `main.kit.fact.env`.
+- Without facts, from an sdkgen before 4.61 or a model built by hand, the
+  declared scheme decides: the fragment sets the API key when
+  `main.kit.info.security` names a scheme, adds the secret for HTTP Basic,
+  and passes no options when no scheme is declared.
+
+The sentence above the fragment says which of these happened. An API whose
+quick-start calls need no credential, though others may, gets a fragment
+without one and a sentence naming the option and the environment variable to
+use for a call that needs it. The configuration section, the first-call guide, and the deck's
+authentication slide follow the same rule.
+
+`sdk-setup.json` holds, per language, a fragment for each shape: `none`,
+`key`, and `keyAndSecret`. Their slots are `{{Name}}`, `{{name}}`,
+`{{lower}}`, `{{package}}`, `{{goModule}}`, `{{pyModule}}`, `{{option}}`,
+`{{env}}`, `{{secretOption}}`, and `{{secretEnv}}`. A language given as a
+single string renders that string for every shape, as before 0.31. A
+language the project's file lacks falls back to the package's template, and
+an unedited copy of the file 0.30 shipped is replaced by the current one.
+
+### The coding-agent prompt
+
+Each SDK page of the website ends its setup with a section, "Set up with a
+coding agent", holding a prompt to paste into an agent working in another
+project. The prompt asks the agent to install that SDK's package, construct
+the client with the setup fragment above it, read the credential from the
+environment variable the fragment names (or pass none, for an API that takes
+none), make one call, and read the SDK's README and reference. It tells the
+agent not to install or run the SDK generator. The call is the first one the
+README's quick start makes, from `main.kit.fact.quick.readme.calls`, else a
+`list`, else a `load`; for TypeScript, JavaScript, Python, PHP, Ruby, Lua,
+and Go it is written out as code, and other languages name it.
+
+The wording is the template `.sdk/tm/edition/<name>/sdk-prompt.md`, with the
+slots `{{sdk}}`, `{{language}}`, `{{package}}`, `{{install}}`, `{{setup}}`,
+`{{credential}}`, `{{call}}`, `{{readme}}`, and `{{reference}}`. A project
+installed before the template existed uses the package's copy. Tool pages,
+such as an MCP server's, carry no prompt, and neither does the summary or the
+presentation: the summary covers every SDK at once, and a deck is shown
+rather than pasted from.
+
+Every code block on the website has a copy button, added by `copy.js`, which
+the site loads with its search script. A project whose `style.css` predates
+the button shows it unstyled above the block until that file is refreshed.
 
 Add handwritten Markdown under `.sdk/doc/content/`. Subdirectories and
 relative links are preserved under `docs/additional/`. Local images beside

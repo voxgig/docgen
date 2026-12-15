@@ -6,21 +6,26 @@ exports.toolContracts = toolContracts;
 exports.clientDefaults = clientDefaults;
 const jostraca_1 = require("jostraca");
 const sdkgen_1 = require("@voxgig/sdkgen");
+const credential_1 = require("./credential");
 // Documentation adapters describe each installed surface without importing its
 // README components. A project can replace examples through main.kit.doc.target.
 function exampleValues(model, target) {
     const n = {};
     (0, jostraca_1.names)(n, model.name);
+    const c = (0, credential_1.credential)(model);
     return { Name: n.Name, name: model.name, lower: String(n.Name).toLowerCase(),
-        env: String(model.name).replace(/[^a-z0-9]+/gi, '_').toUpperCase() + '_APIKEY',
+        env: c.env, secretEnv: c.secretEnv, option: c.option, secretOption: c.secretOption,
         package: (0, sdkgen_1.packageName)(model, target.name), goModule: (0, sdkgen_1.goModule)(model, target.name),
         pyModule: model.name.replace(/-/g, '_') + '_sdk' };
 }
-function setupExample(model, target, templates) {
+function setupExample(model, target, templates, fallback = {}) {
     const detail = model.main.kit.doc?.target?.[target.name];
     if (detail?.example)
         return detail.example;
-    const source = templates[target.origname || target.name];
+    const lang = target.origname || target.name;
+    const shape = (0, credential_1.credential)(model).shape;
+    const pick = (t) => 'string' === typeof t ? t : t?.[shape];
+    const source = pick(templates[lang]) ?? pick(fallback[lang]);
     if (!source)
         return '';
     const values = exampleValues(model, target);

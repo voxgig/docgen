@@ -48,6 +48,7 @@ const sdk_reference_1 = require("./sdk-reference");
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
 const node_os_1 = __importDefault(require("node:os"));
+const node_crypto_1 = __importDefault(require("node:crypto"));
 const node_module_1 = require("node:module");
 const Sdkgen = __importStar(require("@voxgig/sdkgen"));
 const jostraca_1 = require("jostraca");
@@ -99,6 +100,15 @@ function template(props, file, data) {
             throw new Error('Unknown documentation template slot: ' + name);
         return data[name];
     });
+}
+// A template added after a project installed its edition: the project's copy
+// where it has one, else the package's, so an older project still gets it.
+function editionFile(props, file) {
+    const own = (0, ledger_1.inside)(props.root, '.sdk/tm/edition/' + props.edition.name + '/' + file, props.fs);
+    if (props.fs.existsSync(own))
+        return String(props.fs.readFileSync(own, 'utf8'));
+    const shipped = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', props.edition.kind, file);
+    return node_fs_1.default.existsSync(shipped) ? node_fs_1.default.readFileSync(shipped, 'utf8') : '';
 }
 function styleFor(model, edition) {
     const common = model.main.kit.doc?.style ?? {}, own = edition.style ?? {};
@@ -203,8 +213,10 @@ function renderEdition(props) {
     };
     const quoted = {}, result = { files: {}, qa: [], quoted }, files = result.files;
     const examplePath = (0, ledger_1.inside)(props.root, '.sdk/tm/edition/' + edition.name + '/sdk-setup.json', props.fs);
-    const setupTemplates = props.fs.existsSync(examplePath) ? JSON.parse(props.fs.readFileSync(examplePath, 'utf8')) : {};
-    const examples = Object.fromEntries(v.targets.map(t => [t.name, (0, sdk_reference_1.setupExample)(props.model, t, setupTemplates)]));
+    const ownSetup = props.fs.existsSync(examplePath) ? String(props.fs.readFileSync(examplePath, 'utf8')) : '';
+    const shippedSetup = packageSetup(edition.kind);
+    const setupTemplates = ownSetup && !retiredSetup(ownSetup) ? JSON.parse(ownSetup) : shippedSetup;
+    const examples = Object.fromEntries(v.targets.map(t => [t.name, (0, sdk_reference_1.setupExample)(props.model, t, setupTemplates, shippedSetup)]));
     const put = (name, text, qa = false, quotes = []) => {
         files[name] = text;
         if (qa)
@@ -219,7 +231,7 @@ function renderEdition(props) {
         put(path, template(props, 'summary.md', { content: content.markdown }), true, content.quotes);
     }
     else if (edition.kind === 'github-pages') {
-        const prefix = path + '/', own = authored(props), all = [...(0, content_1.pages)(v, examples), ...own.pages];
+        const prefix = path + '/', own = authored(props), all = [...(0, content_1.pages)(v, examples, editionFile(props, 'sdk-prompt.md')), ...own.pages];
         const seen = new Set();
         for (const page of all) {
             (0, ledger_1.relativePath)(page.path);
@@ -257,7 +269,7 @@ function renderEdition(props) {
             }), true, page.quotes);
         }
         put(prefix + '.nojekyll', '');
-        put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0, 15000) }))).replace(/</g, '\\u003c') + ';\n' + template(props, 'search.js', {}));
+        put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0, 15000) }))).replace(/</g, '\\u003c') + ';\n' + editionFile(props, 'copy.js') + template(props, 'search.js', {}));
     }
     else if (edition.kind === 'presentation') {
         const prefix = path + '/';
@@ -377,18 +389,47 @@ function emit(files) {
         nested(0);
     }
 }
+// The resolved specification as an SDK build publishes it: the definition,
+// with each operation's guide contract over it. apidef 8.25 to 10 keep
+// makeResolved in dist/resolved without exporting it from the package root.
 async function resolveDefinition(root, model, fs) {
     if (!model.def)
         return undefined;
     const file = (0, ledger_1.inside)(root, '.sdk/def/' + (0, ledger_1.relativePath)(model.def), fs);
     const load = (0, node_module_1.createRequire)(node_path_1.default.join(root, '.sdk/package.json'));
-    const { parse, operationFacts: facts } = load('@voxgig/apidef');
+    const apidef = load('@voxgig/apidef');
     const graphql = /\.(graphqls?|gql|graphql\.json)$/i.test(model.def);
     const kind = graphql ? 'GraphQL' : 'OpenAPI';
-    const def = await parse(kind, fs.readFileSync(file, 'utf8'), {
+    const def = await apidef.parse(kind, fs.readFileSync(file, 'utf8'), {
         file, graphql: { endpoint: model.main.kit.info?.servers?.[0]?.url, title: model.name },
     });
-    return { version: 1, kind, def, operation: (m, o) => facts(def, { m, o }) };
+    const makeResolved = apidef.makeResolved ?? optional(() => load('@voxgig/apidef/dist/resolved').makeResolved);
+    if ('function' === typeof makeResolved) {
+        const guide = projectGuide(root, load, fs);
+        return makeResolved(kind, def, () => guide);
+    }
+    return { version: 1, kind, def, operation: (m, o) => apidef.operationFacts(def, { m, o }) };
+}
+function optional(get) {
+    try {
+        return get();
+    }
+    catch {
+        return undefined;
+    }
+}
+// The guide a build unifies, read from what the build last wrote to disk.
+function projectGuide(root, load, fs) {
+    const file = (0, ledger_1.inside)(root, '.sdk/model/guide/guide.aontu', fs);
+    if (!fs.existsSync(file))
+        return undefined;
+    const { Aontu } = load('aontu');
+    try {
+        return new Aontu().generate(String(fs.readFileSync(file, 'utf8')), { path: file })?.guide;
+    }
+    catch (err) {
+        throw new Error('Unable to read the guide .sdk/model/guide/guide.aontu: ' + err.message);
+    }
 }
 // A recent sdkgen computes facts into the model, and its helpers read them.
 // A model read from sdk.json has none, so they are applied here first.
@@ -587,7 +628,22 @@ const RETIRED_MODELS = {
             '}', ''
         ].join('\n')],
 };
+// The single-shape sdk-setup.json shipped before 0.31, identical in both
+// editions; an unedited copy is replaced by the current per-shape templates.
+// Hashed with LF endings: a Windows checkout holds the same file with CRLF.
+const RETIRED_SETUP = ['9daefa9778b2f529c5a279d7130868899325804b7fd0080a48977b80ad431e99'];
+const retiredSetup = (text) => RETIRED_SETUP.includes(node_crypto_1.default.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex'));
+function packageSetup(kind) {
+    const file = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', kind, 'sdk-setup.json');
+    return node_fs_1.default.existsSync(file) ? JSON.parse(node_fs_1.default.readFileSync(file, 'utf8')) : {};
+}
 function retireDefaults(root) {
+    for (const name of node_fs_1.default.readdirSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition'))) {
+        const shipped = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json');
+        const file = (0, ledger_1.inside)(root, '.sdk/tm/edition/' + name + '/sdk-setup.json', node_fs_1.default);
+        if (node_fs_1.default.existsSync(shipped) && node_fs_1.default.existsSync(file) && retiredSetup(node_fs_1.default.readFileSync(file, 'utf8')))
+            node_fs_1.default.writeFileSync(file, node_fs_1.default.readFileSync(shipped, 'utf8'));
+    }
     for (const [name, shipped] of Object.entries(RETIRED_MODELS)) {
         const file = (0, ledger_1.inside)(root, '.sdk/model/edition/' + name + '.aontu', node_fs_1.default);
         if (!node_fs_1.default.existsSync(file))

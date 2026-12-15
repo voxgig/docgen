@@ -2,6 +2,7 @@ import { setupExample } from './sdk-reference'
 import Fs from 'node:fs'
 import Path from 'node:path'
 import Os from 'node:os'
+import Crypto from 'node:crypto'
 import { createRequire } from 'node:module'
 import * as Sdkgen from '@voxgig/sdkgen'
 import { Jostraca, Project, Folder, File, Content, names } from 'jostraca'
@@ -59,6 +60,14 @@ function template(props: EditionProps, file: string, data: Record<string, string
     if (!(name in data)) throw new Error('Unknown documentation template slot: ' + name)
     return data[name]
   })
+}
+// A template added after a project installed its edition: the project's copy
+// where it has one, else the package's, so an older project still gets it.
+function editionFile(props: EditionProps, file: string): string {
+  const own = inside(props.root, '.sdk/tm/edition/' + props.edition.name + '/' + file, props.fs)
+  if (props.fs.existsSync(own)) return String(props.fs.readFileSync(own, 'utf8'))
+  const shipped = Path.join(PACKAGE, 'project/.sdk/tm/edition', props.edition.kind, file)
+  return Fs.existsSync(shipped) ? Fs.readFileSync(shipped, 'utf8') : ''
 }
 export function styleFor(model: any, edition: any) {
   const common = model.main.kit.doc?.style ?? {}, own = edition.style ?? {}
@@ -151,8 +160,10 @@ export function renderEdition(props: EditionProps): EditionResult {
   }
   const quoted: Record<string, string[]> = {}, result: EditionResult = { files: {}, qa: [], quoted }, files = result.files
   const examplePath = inside(props.root, '.sdk/tm/edition/' + edition.name + '/sdk-setup.json', props.fs)
-  const setupTemplates = props.fs.existsSync(examplePath) ? JSON.parse(props.fs.readFileSync(examplePath, 'utf8')) : {}
-  const examples = Object.fromEntries(v.targets.map(t => [t.name, setupExample(props.model,t,setupTemplates)]))
+  const ownSetup = props.fs.existsSync(examplePath) ? String(props.fs.readFileSync(examplePath, 'utf8')) : ''
+  const shippedSetup = packageSetup(edition.kind)
+  const setupTemplates = ownSetup && !retiredSetup(ownSetup) ? JSON.parse(ownSetup) : shippedSetup
+  const examples = Object.fromEntries(v.targets.map(t => [t.name, setupExample(props.model,t,setupTemplates,shippedSetup)]))
   const put = (name: string, text: string, qa = false, quotes: string[] = []) => {
     files[name] = text
     if (qa) result.qa.push(name)
@@ -163,7 +174,7 @@ export function renderEdition(props: EditionProps): EditionResult {
     const content = quotedSummary(v)
     put(path, template(props, 'summary.md', { content: content.markdown }), true, content.quotes)
   } else if (edition.kind === 'github-pages') {
-    const prefix = path + '/', own = authored(props), all = [...pages(v, examples), ...own.pages]
+    const prefix = path + '/', own = authored(props), all = [...pages(v, examples, editionFile(props, 'sdk-prompt.md')), ...own.pages]
     const seen = new Set<string>()
     for (const page of all) {
       relativePath(page.path)
@@ -199,7 +210,7 @@ export function renderEdition(props: EditionProps): EditionResult {
       }), true, page.quotes)
     }
     put(prefix + '.nojekyll', '')
-    put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0,15000) }))).replace(/</g, '\\u003c') + ';\n' + template(props, 'search.js', {}))
+    put(prefix + 'assets/search.js', 'window.DOCGEN_SEARCH=' + JSON.stringify(all.map(p => ({ title: p.title, path: p.path + '.html', text: p.markdown.replace(/```[\s\S]*?```/g, '').slice(0,15000) }))).replace(/</g, '\\u003c') + ';\n' + editionFile(props, 'copy.js') + template(props, 'search.js', {}))
   } else if (edition.kind === 'presentation') {
     const prefix = path + '/'
     // System/local fonts only: Slidev must not request Google Fonts at runtime.
@@ -302,17 +313,39 @@ function emit(files: EditionResult['files']) {
     nested(0)
   }
 }
+// The resolved specification as an SDK build publishes it: the definition,
+// with each operation's guide contract over it. apidef 8.25 to 10 keep
+// makeResolved in dist/resolved without exporting it from the package root.
 async function resolveDefinition(root: string, model: any, fs: any): Promise<any> {
   if (!model.def) return undefined
   const file = inside(root, '.sdk/def/' + relativePath(model.def), fs)
   const load = createRequire(Path.join(root, '.sdk/package.json'))
-  const { parse, operationFacts: facts } = load('@voxgig/apidef')
+  const apidef = load('@voxgig/apidef')
   const graphql = /\.(graphqls?|gql|graphql\.json)$/i.test(model.def)
   const kind = graphql ? 'GraphQL' : 'OpenAPI'
-  const def = await parse(kind, fs.readFileSync(file, 'utf8'), {
+  const def = await apidef.parse(kind, fs.readFileSync(file, 'utf8'), {
     file, graphql: { endpoint: model.main.kit.info?.servers?.[0]?.url, title: model.name },
   })
-  return { version: 1, kind, def, operation: (m: string, o: string) => facts(def, { m, o }) }
+  const makeResolved = apidef.makeResolved ?? optional(() => load('@voxgig/apidef/dist/resolved').makeResolved)
+  if ('function' === typeof makeResolved) {
+    const guide = projectGuide(root, load, fs)
+    return makeResolved(kind, def, () => guide)
+  }
+  return { version: 1, kind, def, operation: (m: string, o: string) => apidef.operationFacts(def, { m, o }) }
+}
+function optional<T>(get: () => T): T | undefined {
+  try { return get() } catch { return undefined }
+}
+// The guide a build unifies, read from what the build last wrote to disk.
+function projectGuide(root: string, load: NodeJS.Require, fs: any): any {
+  const file = inside(root, '.sdk/model/guide/guide.aontu', fs)
+  if (!fs.existsSync(file)) return undefined
+  const { Aontu } = load('aontu')
+  try {
+    return new Aontu().generate(String(fs.readFileSync(file, 'utf8')), { path: file })?.guide
+  } catch (err: any) {
+    throw new Error('Unable to read the guide .sdk/model/guide/guide.aontu: ' + err.message)
+  }
 }
 
 // A recent sdkgen computes facts into the model, and its helpers read them.
@@ -486,7 +519,24 @@ const RETIRED_MODELS: Record<string, string[]> = {
     '}', ''].join('\n')],
 }
 
+// The single-shape sdk-setup.json shipped before 0.31, identical in both
+// editions; an unedited copy is replaced by the current per-shape templates.
+// Hashed with LF endings: a Windows checkout holds the same file with CRLF.
+const RETIRED_SETUP = ['9daefa9778b2f529c5a279d7130868899325804b7fd0080a48977b80ad431e99']
+const retiredSetup = (text: string): boolean =>
+  RETIRED_SETUP.includes(Crypto.createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex'))
+function packageSetup(kind: string): Record<string, any> {
+  const file = Path.join(PACKAGE, 'project/.sdk/tm/edition', kind, 'sdk-setup.json')
+  return Fs.existsSync(file) ? JSON.parse(Fs.readFileSync(file, 'utf8')) : {}
+}
+
 function retireDefaults(root: string): void {
+  for (const name of Fs.readdirSync(Path.join(PACKAGE, 'project/.sdk/tm/edition'))) {
+    const shipped = Path.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json')
+    const file = inside(root, '.sdk/tm/edition/' + name + '/sdk-setup.json', Fs)
+    if (Fs.existsSync(shipped) && Fs.existsSync(file) && retiredSetup(Fs.readFileSync(file, 'utf8')))
+      Fs.writeFileSync(file, Fs.readFileSync(shipped, 'utf8'))
+  }
   for (const [name, shipped] of Object.entries(RETIRED_MODELS)) {
     const file = inside(root, '.sdk/model/edition/' + name + '.aontu', Fs)
     if (!Fs.existsSync(file)) continue

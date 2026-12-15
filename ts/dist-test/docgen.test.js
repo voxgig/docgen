@@ -566,6 +566,65 @@ function fixture(m = model()) {
         node_fs_1.default.rmSync(root, { recursive: true, force: true });
     }
 });
+const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'test/fixture/sdk-setup-0.30.json'), 'utf8');
+(0, node_test_1.test)('an unedited setup template from before 0.31 is replaced, and an edited one kept', () => {
+    const root = node_fs_1.default.mkdtempSync(node_path_1.default.join(node_os_1.default.tmpdir(), 'docgen-setup-'));
+    try {
+        node_fs_1.default.mkdirSync(node_path_1.default.join(root, '.sdk/model'), { recursive: true });
+        node_fs_1.default.writeFileSync(node_path_1.default.join(root, '.sdk/model/sdk.aontu'), 'main: kit: {}\n');
+        (0, docgen_1.prepareProject)(root);
+        const file = node_path_1.default.join(root, '.sdk/tm/edition/github-pages/sdk-setup.json');
+        const shipped = node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition/github-pages/sdk-setup.json'), 'utf8');
+        node_fs_1.default.writeFileSync(file, RETIRED_SETUP);
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), shipped);
+        node_fs_1.default.writeFileSync(file, RETIRED_SETUP.replace(/\r?\n/g, '\r\n'));
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), shipped);
+        const edited = RETIRED_SETUP.replace('process.env', 'process.env ');
+        node_fs_1.default.writeFileSync(file, edited);
+        (0, docgen_1.prepareProject)(root);
+        strict_1.default.equal(node_fs_1.default.readFileSync(file, 'utf8'), edited);
+    }
+    finally {
+        node_fs_1.default.rmSync(root, { recursive: true, force: true });
+    }
+});
+(0, node_test_1.test)('a page generated from an unedited 0.30 setup template follows the credential, not the old fragment', async () => {
+    const m = model();
+    delete m.main.kit.info.security;
+    const f = fixture(m);
+    try {
+        f.write('.sdk/tm/edition/github-pages/sdk-setup.json', RETIRED_SETUP);
+        await (0, docgen_1.generate)({ folder: f.root, model: m });
+        const page = f.read('docs/sdks/ts.html');
+        strict_1.default.match(page, /new PetstoreSDK\(\)/);
+        strict_1.default.doesNotMatch(page, /apikey|PETSTORE_APIKEY/);
+        strict_1.default.match(page, /This API takes no credential/);
+    }
+    finally {
+        f.clean();
+    }
+});
+(0, node_test_1.test)('an SDK page carries the agent prompt and every code block a copy button, even in a project installed before either', async () => {
+    const m = model();
+    const f = fixture(m);
+    try {
+        for (const file of ['sdk-prompt.md', 'copy.js'])
+            node_fs_1.default.rmSync(node_path_1.default.join(f.root, '.sdk/tm/edition/github-pages', file));
+        await (0, docgen_1.generate)({ folder: f.root, model: m });
+        const page = f.read('docs/sdks/ts.html');
+        strict_1.default.match(page, /<h2 id="set-up-with-a-coding-agent">Set up with a coding agent<\/h2>/);
+        strict_1.default.match(page, /Add the Pet API SDK for TypeScript to this project/);
+        strict_1.default.match(page, /PETSTORE_APIKEY/);
+        strict_1.default.doesNotMatch(f.read('docs/tools/go-mcp.html'), /coding agent/);
+        strict_1.default.match(f.read('docs/assets/search.js'), /className='copy'/);
+        strict_1.default.match(page, /assets\/search\.js/);
+    }
+    finally {
+        f.clean();
+    }
+});
 (0, node_test_1.test)('the entry gains the .aontu edition index once, whatever the .aon one says', () => {
     for (const [entry, before] of [
         ['sdk.aon', 'main: kit: {}\n@"edition/edition-index.aon"\n'],
@@ -1194,6 +1253,63 @@ function stepScript(workflow, name) {
         strict_1.default.equal(result.status, 0, result.stderr);
         strict_1.default.match(f.read('docs/api/pet.html'), /Pet record/);
         strict_1.default.match(f.read('docs/api/pet.html'), /Parameters/);
+    }
+    finally {
+        f.clean();
+    }
+});
+// The guide's contract security, which the definition does not declare.
+const GUIDE = "guide: entity: pet: path: '/pets/{id}': op: load: {\n  method: 'GET'\n  contract: security: [{ keyAuth: [] }]\n}\n";
+function guarded() {
+    const m = model();
+    const def = definitions.get(m);
+    def.components = { securitySchemes: { keyAuth: { type: 'apiKey', in: 'header', name: 'X-Key' } } };
+    const f = fixture(m);
+    f.write('.sdk/model/guide/guide.aontu', GUIDE);
+    const aontu = node_path_1.default.dirname(require.resolve('aontu/package.json'));
+    node_fs_1.default.symlinkSync(aontu, node_path_1.default.join(f.root, '.sdk/node_modules/aontu'), 'dir');
+    return f;
+}
+const siteOf = (root) => Object.fromEntries(walkFiles(node_path_1.default.join(root, 'docs')).map(p => [p, node_fs_1.default.readFileSync(node_path_1.default.join(root, 'docs', p), 'utf8')]));
+function walkFiles(dir, at = '') {
+    return node_fs_1.default.readdirSync(dir).sort().flatMap(n => node_fs_1.default.statSync(node_path_1.default.join(dir, n)).isDirectory() ? walkFiles(node_path_1.default.join(dir, n), at + n + '/') : [at + n]);
+}
+(0, node_test_1.test)('standalone generation reads the guide, as an SDK build does', async () => {
+    const built = guarded(), standalone = guarded();
+    try {
+        // What apidef publishes during an SDK build: the parsed definition, with
+        // the guide that build unifies from guide.aontu.
+        const { parse } = require('@voxgig/apidef');
+        const { makeResolved } = require('@voxgig/apidef/dist/resolved');
+        const { Aontu } = require('aontu');
+        const guidePath = node_path_1.default.join(built.root, '.sdk/model/guide/guide.aontu');
+        const guide = new Aontu().generate(GUIDE, { path: guidePath }).guide;
+        const def = await parse('OpenAPI', built.read('.sdk/def/' + built.m.def), {});
+        await (0, docgen_1.generate)({ folder: built.root, model: built.m, meta: { apidef: makeResolved('openapi3', def, () => guide) } });
+        standalone.write('.sdk/model/sdk.json', JSON.stringify(standalone.m));
+        const result = (0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' });
+        strict_1.default.equal(result.status, 0, result.stderr);
+        const page = built.read('docs/api/pet.html');
+        strict_1.default.match(page, /Authentication: API key in the header \(<code>keyAuth<\/code>\)/);
+        strict_1.default.deepEqual(siteOf(standalone.root), siteOf(built.root));
+        // Without the guide the definition alone says nothing about the route.
+        node_fs_1.default.rmSync(node_path_1.default.join(standalone.root, '.sdk/model/guide/guide.aontu'));
+        strict_1.default.equal((0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', standalone.root], { encoding: 'utf8' }).status, 0);
+        strict_1.default.doesNotMatch(standalone.read('docs/api/pet.html'), /Authentication: API key/);
+    }
+    finally {
+        built.clean();
+        standalone.clean();
+    }
+});
+(0, node_test_1.test)('a guide that does not compile stops standalone generation and names the file', () => {
+    const f = guarded();
+    try {
+        f.write('.sdk/model/guide/guide.aontu', 'guide: x: 1\nguide: x: 2\n');
+        f.write('.sdk/model/sdk.json', JSON.stringify(f.m));
+        const result = (0, node_child_process_1.spawnSync)(process.execPath, [node_path_1.default.join(PACKAGE, 'bin/voxgig-docgen'), 'generate', f.root], { encoding: 'utf8' });
+        strict_1.default.notEqual(result.status, 0);
+        strict_1.default.match(result.stderr, /Unable to read the guide \.sdk\/model\/guide\/guide\.aontu/);
     }
     finally {
         f.clean();
