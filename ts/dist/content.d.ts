@@ -27,11 +27,12 @@ export declare function repoLinkFor(model: any): {
 };
 export declare function specLink(model: any): string;
 export declare function readmeText(model: any): any;
-export declare function view(model: any, edition: any, resolved?: any): {
+export declare function view(model: any, edition: any, resolved?: any, root?: string): {
     model: any;
     kit: any;
     edition: any;
     resolved: any;
+    root: string | undefined;
     entities: any[];
     targets: any[];
     features: any[];

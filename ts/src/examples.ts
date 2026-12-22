@@ -1,27 +1,18 @@
-import { OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall } from '@voxgig/sdkgen'
-import type { ExampleLang } from '@voxgig/sdkgen'
+import {
+  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall, targetLanguage,
+} from '@voxgig/sdkgen'
+import type { Language, PrimaryCall } from '@voxgig/sdkgen'
 
-type Call = { expr: string, resultVar: string, isVoid: boolean }
+export type ExampleLanguage = Language & { example: { bind: (call: PrimaryCall) => string } }
 
-// How each language binds a call's result. The call itself is sdkgen's
-// primaryOpCall, so the examples share its phrasing of a primary op call.
-// See docs/design/entity-examples.md
-const BINDING: Record<ExampleLang, (call: Call) => string> = {
-  ts: c => (c.isVoid ? 'await ' : 'const ' + c.resultVar + ' = await ') + c.expr,
-  js: c => (c.isVoid ? 'await ' : 'const ' + c.resultVar + ' = await ') + c.expr,
-  py: c => (c.isVoid ? '' : c.resultVar + ' = ') + c.expr,
-  rb: c => (c.isVoid ? '' : c.resultVar + ' = ') + c.expr,
-  php: c => (c.isVoid ? '' : '$' + c.resultVar + ' = ') + c.expr + ';',
-  lua: c => 'local ' + c.resultVar + ', err = ' + c.expr,
-  // Go rejects an unused variable, so every result is printed.
-  go: c => c.resultVar + ', err := ' + c.expr + '\nif err != nil {\n    panic(err)\n}\nfmt.Println(' + c.resultVar + ')',
-}
-
-export const EXAMPLE_LANGUAGES = Object.keys(BINDING) as ExampleLang[]
-
-export function exampleLanguage(target: any): ExampleLang | undefined {
-  const lang = target?.origname || target?.name
-  return Object.hasOwn(BINDING, lang) ? lang : undefined
+// The target's own language module, as sdkgen bound it or as the project
+// compiled it under `root`, says how a statement keeps a call's result; with
+// no root there is no example. See docs/design/entity-examples.md
+export function exampleLanguage(v: { model: any, root?: string }, target: any): ExampleLanguage | undefined {
+  requireHelpers()
+  if (null == v.root) return undefined
+  const language = targetLanguage({ model: v.model, folder: v.root }, target)
+  return 'function' === typeof language?.example?.bind ? language as ExampleLanguage : undefined
 }
 
 const RESULT_NAME: Record<string, string> = { create: 'created', update: 'updated', patch: 'patched', remove: 'removed' }
@@ -44,23 +35,24 @@ function paramsView(op: string, items: any[]): any {
 
 // dataArg keeps only the required items, which on an apidef model is the id
 // alone; the items chosen here go back to sdkgen as params, for its literals.
-function updateArg(lang: ExampleLang, entity: any, op: string, idF: string | null, idLit: string): string {
+function updateArg(language: Language, entity: any, op: string, idF: string | null, idLit: string): string {
   const items = opRequestShape(entity, op).items
   const own = items.filter(it => it.name !== idF && it.name !== 'id')
   const required = own.filter(it => !it.optional)
   const fields = required.concat(own.filter(it => it.optional)).slice(0, Math.max(2, required.length))
   const id = null == idF ? [] : [items.find(it => it.name === idF) ?? { name: idF, type: null }]
-  return matchArg(lang, paramsView(op, id.concat(fields)), op, idF, idLit)
+  return matchArg(language, paramsView(op, id.concat(fields)), op, idF, idLit)
 }
 
-function withArg(lang: ExampleLang, expr: string, arg: string): string {
-  return expr.replace(/\([^()]*\)$/, '(' + arg + ('go' === lang ? ', nil' : '') + ')')
+function withArg(language: Language, expr: string, arg: string): string {
+  const args = language.example?.args
+  return expr.replace(/\([^()]*\)$/, '(' + (args ? args(arg) : arg) + ')')
 }
 
-const SDKGEN_FLOOR = '>=4.23.0'
+const SDKGEN_FLOOR = '>=4.81.0'
 
 const HELPER: Record<string, unknown> = {
-  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall,
+  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall, targetLanguage,
 }
 
 function requireHelpers(): void {
@@ -69,20 +61,20 @@ function requireHelpers(): void {
     'entity examples need @voxgig/sdkgen ' + SDKGEN_FLOOR + ', which exports ' + missing.join(', '))
 }
 
-export function entityExample(entity: any, lang: ExampleLang): string {
+export function entityExample(entity: any, language: ExampleLanguage): string {
   requireHelpers()
-  return methodOps(entity).map(op => opExample(entity, lang, op)).join('\n')
+  return methodOps(entity).map(op => opExample(entity, language, op)).join('\n')
 }
 
-export function opExample(entity: any, lang: ExampleLang, op: string): string {
+export function opExample(entity: any, language: ExampleLanguage, op: string): string {
   requireHelpers()
-  const idF = entityIdField(entity), entityVar = exampleVarName(entity.name, lang)
-  const call: Call = primaryOpCall(lang, entity.Name, entityVar, op, idF, entity)
+  const idF = entityIdField(entity), entityVar = exampleVarName(entity.name, language)
+  const call: PrimaryCall = primaryOpCall(language, entity.Name, entityVar, op, idF, entity)
   const idLit = idLiteral(entity, op, idF)
-  const arg = 'list' === op ? matchArg(lang, entity, op, idF, idLit) :
-    'update' === op || 'patch' === op ? updateArg(lang, entity, op, idF, idLit) : ''
-  if (arg && 'nil' !== arg) call.expr = withArg(lang, call.expr, arg)
-  return BINDING[lang]({ ...call, resultVar: resultName(op, entityVar) })
+  const arg = 'list' === op ? matchArg(language, entity, op, idF, idLit) :
+    'update' === op || 'patch' === op ? updateArg(language, entity, op, idF, idLit) : ''
+  if (arg && arg !== language.example.noMatch) call.expr = withArg(language, call.expr, arg)
+  return language.example.bind({ ...call, resultVar: resultName(op, entityVar) })
 }
 
 // The README quick start's first call where recorded, else a list, else a load.

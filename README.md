@@ -224,10 +224,15 @@ each operation with the entity's own parameter and field names. Docgen
 phrases the call with sdkgen's example helpers, so the examples share the
 phrasing sdkgen uses for a primary operation call. They are not a copy of a
 generated quick-start README, which each target phrases for itself (the Ruby
-README calls a factory without parentheses). TypeScript, JavaScript, Python,
-PHP, Ruby, Lua, and Go are covered; a target in another language renders no
-example. The examples come from the model and are not compiled or executed.
-See [docs/design/entity-examples.md](docs/design/entity-examples.md).
+README calls a factory without parentheses). A target gets an example when
+its language module says how a statement keeps a call's result, as
+`example.bind`. The TypeScript, JavaScript, Python, PHP, Ruby, Lua, and Go
+targets of sdkgen 4.81.0 and later do; a target whose module does not
+renders no example. A project reads its own copies of the modules, so one
+whose copies predate that release shows no example until
+`npx voxgig-sdkgen package update @voxgig/sdkgen` refreshes them. The
+examples come from the model and are not compiled or executed. See
+[docs/design/entity-examples.md](docs/design/entity-examples.md).
 
 Add target-specific descriptions, installation instructions, setup
 examples, or MCP tool schemas under `main.kit.doc.target.<target>`.

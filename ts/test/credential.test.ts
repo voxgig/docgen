@@ -1,6 +1,6 @@
 /* Copyright (c) 2024-2026 Voxgig Ltd, MIT License */
 
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import Fs from 'node:fs'
 import Path from 'node:path'
@@ -9,12 +9,15 @@ import { setupExample } from '../dist/sdk-reference'
 import { credential } from '../dist/credential'
 import { checkText } from '../dist/docgen'
 import { withShape } from './shape'
+import { languageRoot } from './language'
 
 const PACKAGE = Path.resolve(__dirname, '..')
 const TEMPLATES: Record<string, any> = Object.fromEntries(['github-pages', 'presentation'].map(name =>
   [name, JSON.parse(Fs.readFileSync(Path.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json'), 'utf8'))]))
 const LANGS = Object.keys(TEMPLATES['github-pages'])
 const EDITION = { name: 'github-pages', kind: 'github-pages', output: { path: 'docs' } }
+const ROOT = languageRoot()
+after(() => Fs.rmSync(ROOT, { recursive: true, force: true }))
 
 // The facts applyFacts writes for each shape, as measured on a recent sdkgen.
 const FACTS: Record<string, any> = {
@@ -44,7 +47,7 @@ function model(shape: string, facts = true): any {
 }
 const sdkPage = (m: any, lang: string, edition = 'github-pages') => {
   const examples = Object.fromEntries(LANGS.map(l => [l, setupExample(m, m.main.kit.target[l], TEMPLATES[edition])]))
-  return pages(view(m, EDITION), examples).find(p => p.path === 'sdks/' + lang)!.markdown
+  return pages(view(m, EDITION, undefined, ROOT), examples).find(p => p.path === 'sdks/' + lang)!.markdown
 }
 
 test('the setup fragment and its sentence follow the credential the model records', () => {
@@ -112,7 +115,7 @@ test('a legacy single-string template still renders, whatever the shape', () => 
 test('the deck tells the same story as the page', () => {
   const deck = (shape: string) => {
     const m = model(shape)
-    return slides(view(m, EDITION), '\n```ts\n' + setupExample(m, m.main.kit.target.ts, TEMPLATES.presentation) + '\n```\n')
+    return slides(view(m, EDITION, undefined, ROOT), '\n```ts\n' + setupExample(m, m.main.kit.target.ts, TEMPLATES.presentation) + '\n```\n')
   }
   assert.match(deck('none'), /The client takes no credential, so the constructor needs no options\./)
   assert.match(deck('none'), /These calls need no credential/)

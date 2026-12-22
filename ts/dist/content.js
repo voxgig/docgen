@@ -167,7 +167,7 @@ function specLink(model) {
 function readmeText(model) {
     return 'function' === typeof sdkgen_1.modelText ? (0, sdkgen_1.modelText)(model) : (model?.main?.kit?.info ?? {});
 }
-function view(model, edition, resolved) {
+function view(model, edition, resolved, root) {
     const kit = model.main.kit;
     const entities = pick(rows(kit.entity), edition.filter?.entities);
     const targets = pick(rows(kit.target), edition.filter?.targets);
@@ -176,7 +176,7 @@ function view(model, edition, resolved) {
     const info = readmeText(model);
     // A summary the project wrote in main.kit.text words over the spec's own
     // description, as it does the README's.
-    return { model, kit, edition, resolved, entities, targets, features, title: edition.title || info.title || model.name,
+    return { model, kit, edition, resolved, root, entities, targets, features, title: edition.title || info.title || model.name,
         description: kit.text?.summary || kit.info?.description || info.summary || '', info };
 }
 function surface(target, kit) {
@@ -445,7 +445,7 @@ function routesOf(entity, resolved) {
 // The block assumes the client the target's own page constructs.
 function entityExamples(v, entity, setup) {
     const blocks = v.targets.filter(t => 'sdk' === surface(t, v.kit)).flatMap(target => {
-        const lang = (0, examples_1.exampleLanguage)(target), example = lang ? (0, examples_1.entityExample)(entity, lang) : '';
+        const language = (0, examples_1.exampleLanguage)(v, target), example = language ? (0, examples_1.entityExample)(entity, language) : '';
         if (!example)
             return [];
         const title = (0, exports.prose)(target.title || target.name), detail = v.kit.doc?.target?.[target.name] ?? {};
@@ -528,7 +528,7 @@ function setupText(c) {
 // A prompt for a coding agent working in someone else's project: install this
 // SDK, construct the client as the setup fragment does, and make one call.
 function agentPrompt(v, target, setup, template) {
-    const c = (0, credential_1.credential)(v.model), lang = (0, examples_1.exampleLanguage)(target);
+    const c = (0, credential_1.credential)(v.model), language = (0, examples_1.exampleLanguage)(v, target);
     const indent = (text) => text.split('\n').map(line => line ? '    ' + line : line).join('\n');
     const repo = repoLinkFor(v.model).url, branch = encodeURIComponent(v.kit.doc?.ci?.branch || 'main');
     const dir = String(target.fact?.dir ?? target.name);
@@ -547,7 +547,7 @@ function agentPrompt(v, target, setup, template) {
                     (0, exports.code)(c.option) + ' option, read from the ' + (0, exports.code)(c.env) + ' environment variable, and never write it into source.'
                 : 'This API takes no credential, so pass no credential option to the client.';
     const first = (0, examples_1.firstCall)(v.entities, v.kit.fact?.quick?.readme);
-    const example = first && lang ? (0, examples_1.opExample)(first.entity, lang, first.op) : '';
+    const example = first && language ? (0, examples_1.opExample)(first.entity, language, first.op) : '';
     const call = !first ? 'Check the setup with one call, as the README\'s quick start shows.'
         : 'Check the setup with one call to ' + (0, exports.code)(first.op) + ' on the ' + first.entity.Name + ' entity' +
             (example ? ':\n\n' + indent(example) : ', as the README\'s quick start shows.');

@@ -198,7 +198,7 @@ function nestedPresentations(model, site) {
 // Edition components can wrap or replace this function. All output is emitted
 // through the same Jostraca pass and included in ownership and QA manifests.
 function renderEdition(props) {
-    const { edition } = props, v = (0, content_1.view)(props.model, edition, props.resolved);
+    const { edition } = props, v = (0, content_1.view)(props.model, edition, props.resolved, props.root);
     const path = (0, ledger_1.relativePath)(edition.output.path);
     const brand = { ...v.kit.doc?.brand, ...edition.brand };
     if (brand.url && !/^https?:\/\//i.test(brand.url))

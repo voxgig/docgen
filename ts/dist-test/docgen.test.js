@@ -10,6 +10,7 @@ const node_os_1 = __importDefault(require("node:os"));
 const node_path_1 = __importDefault(require("node:path"));
 const node_child_process_1 = require("node:child_process");
 const docgen_1 = require("../dist/docgen");
+const language_1 = require("./language");
 const PACKAGE = node_path_1.default.resolve(__dirname, '..');
 const definitions = new WeakMap();
 function model() {
@@ -43,6 +44,7 @@ function fixture(m = model()) {
     const apidef = node_path_1.default.dirname(require.resolve('@voxgig/apidef/package.json'));
     node_fs_1.default.mkdirSync(node_path_1.default.join(root, '.sdk/node_modules/@voxgig'), { recursive: true });
     node_fs_1.default.symlinkSync(apidef, node_path_1.default.join(root, '.sdk/node_modules/@voxgig/apidef'), 'dir');
+    (0, language_1.compileLanguages)(root);
     for (const [name, e] of Object.entries(m.main.kit.doc.edition)) {
         const from = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', e.kind);
         node_fs_1.default.cpSync(from, node_path_1.default.join(root, '.sdk/tm/edition', name), { recursive: true });
@@ -593,6 +595,7 @@ const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PA
 (0, node_test_1.test)('a page generated from an unedited 0.30 setup template follows the credential, not the old fragment', async () => {
     const m = model();
     delete m.main.kit.info.security;
+    m.main.kit.info.auth = false;
     const f = fixture(m);
     try {
         f.write('.sdk/tm/edition/github-pages/sdk-setup.json', RETIRED_SETUP);
@@ -876,6 +879,7 @@ const RETIRED_SETUP = node_fs_1.default.readFileSync(node_path_1.default.join(PA
     m.main.kit.target.go = { name: 'go', title: 'Go', active: true, ext: 'go', module: { name: 'petstore' } };
     m.main.kit.target.java = { name: 'java', title: 'Java', active: true, ext: 'java', module: { name: 'petstore' } };
     m.main.kit.entity.pet.op.list = { name: 'list', points: [{ m: 'GET', o: '/pets', s: [{ lit: 'pets' }] }] };
+    m.main.kit.entity.pet.op.load.points[0].g = { params: [{ k: 'param', n: 'id', r: true, t: 'number' }] };
     definitions.get(m).paths['/pets'] = { get: { responses: { 200: { description: 'Pet records' } } } };
     const f = fixture(m);
     try {

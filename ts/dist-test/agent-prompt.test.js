@@ -13,12 +13,15 @@ const content_1 = require("../dist/content");
 const sdk_reference_1 = require("../dist/sdk-reference");
 const docgen_1 = require("../dist/docgen");
 const shape_1 = require("./shape");
+const language_1 = require("./language");
 const PACKAGE = node_path_1.default.resolve(__dirname, '..');
 const TM = node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition/github-pages');
 const SETUP = JSON.parse(node_fs_1.default.readFileSync(node_path_1.default.join(TM, 'sdk-setup.json'), 'utf8'));
 const PROMPT = node_fs_1.default.readFileSync(node_path_1.default.join(TM, 'sdk-prompt.md'), 'utf8');
 const LANGS = Object.keys(SETUP);
 const EDITION = { name: 'github-pages', kind: 'github-pages', output: { path: 'docs' } };
+const ROOT = (0, language_1.languageRoot)();
+(0, node_test_1.after)(() => node_fs_1.default.rmSync(ROOT, { recursive: true, force: true }));
 const AUTH = {
     none: { auth: { apikey: false, needs: [], secret: false }, quick: { readme: { key: false, note: '' } } },
     optional: { auth: { apikey: true, needs: ['apikey'], secret: false }, quick: { readme: { key: false, note: 'optional' } } },
@@ -39,7 +42,7 @@ function model(shape) {
 }
 function sitePages(m) {
     const examples = Object.fromEntries(Object.values(m.main.kit.target).map(t => [t.name, (0, sdk_reference_1.setupExample)(m, t, SETUP)]));
-    return (0, content_1.pages)((0, content_1.view)(m, EDITION), examples, PROMPT);
+    return (0, content_1.pages)((0, content_1.view)(m, EDITION, undefined, ROOT), examples, PROMPT);
 }
 const promptOf = (markdown) => {
     const at = markdown.indexOf('## Set up with a coding agent');

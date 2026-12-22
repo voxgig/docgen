@@ -1,6 +1,6 @@
 /* Copyright (c) 2024-2026 Voxgig Ltd, MIT License */
 
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import Fs from 'node:fs'
 import Path from 'node:path'
@@ -9,6 +9,7 @@ import { view, pages } from '../dist/content'
 import { setupExample } from '../dist/sdk-reference'
 import { checkText } from '../dist/docgen'
 import { withShape } from './shape'
+import { languageRoot } from './language'
 
 const PACKAGE = Path.resolve(__dirname, '..')
 const TM = Path.join(PACKAGE, 'project/.sdk/tm/edition/github-pages')
@@ -16,6 +17,8 @@ const SETUP = JSON.parse(Fs.readFileSync(Path.join(TM, 'sdk-setup.json'), 'utf8'
 const PROMPT = Fs.readFileSync(Path.join(TM, 'sdk-prompt.md'), 'utf8')
 const LANGS = Object.keys(SETUP)
 const EDITION = { name: 'github-pages', kind: 'github-pages', output: { path: 'docs' } }
+const ROOT = languageRoot()
+after(() => Fs.rmSync(ROOT, { recursive: true, force: true }))
 
 const AUTH: Record<string, any> = {
   none: { auth: { apikey: false, needs: [], secret: false }, quick: { readme: { key: false, note: '' } } },
@@ -37,7 +40,7 @@ function model(shape: string): any {
 }
 function sitePages(m: any) {
   const examples = Object.fromEntries(Object.values<any>(m.main.kit.target).map(t => [t.name, setupExample(m, t, SETUP)]))
-  return pages(view(m, EDITION), examples, PROMPT)
+  return pages(view(m, EDITION, undefined, ROOT), examples, PROMPT)
 }
 const promptOf = (markdown: string) => {
   const at = markdown.indexOf('## Set up with a coding agent')
