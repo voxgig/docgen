@@ -1,7 +1,25 @@
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import Assert from 'node:assert/strict'
+import Fs from 'node:fs'
+import Path from 'node:path'
 import { OP_SUFFIX } from '@voxgig/sdkgen'
-import { EXAMPLE_LANGUAGES, entityExample, exampleLanguage } from '../dist/examples'
+import { entityExample, exampleLanguage } from '../dist/examples'
+import { aliasLanguage, languageRoot } from './language'
+
+const ROOT = languageRoot()
+after(() => Fs.rmSync(ROOT, { recursive: true, force: true }))
+const MODEL = { main: { kit: { target: {} } } }
+
+// The targets whose language module says how a statement keeps a call's result.
+const BINDING = ['go', 'js', 'lua', 'php', 'py', 'rb', 'ts']
+
+const named = (name: string) => exampleLanguage({ model: MODEL, root: ROOT }, { name })
+
+function lang(name: string) {
+  const language = named(name)
+  if (!language) throw new Error(name + ': its module says nothing of how a statement keeps a result')
+  return language
+}
 
 // An sdkgen that generates a patch method keys it in OP_SUFFIX; an older one
 // does not, and its SDKs have no patch method to call.
@@ -13,17 +31,19 @@ function ops(lines: string[], patch: string): string {
   return (PATCH ? [...lines.slice(0, at), patch, ...lines.slice(at)] : lines).join('\n')
 }
 
+// Each item route declares its identifier, as apidef emits it.
 function pet() {
+  const item = (m: string) => ({ m, o: '/pets/{id}', g: { params: [{ k: 'param', n: 'id', r: true, t: 'number' }] } })
   return { name: 'pet', Name: 'Pet',
     fields: { id: { n: 'id', h: 'Id', t: 'number', r: true }, name: { n: 'name', t: '`$STRING`', r: true }, tags: { n: 'tags', t: '`$ARRAY`', r: false } },
     op: {
-      load: { name: 'load', points: [{ m: 'GET', o: '/pets/{id}' }] },
+      load: { name: 'load', points: [item('GET')] },
       list: { name: 'list', points: [{ m: 'GET', o: '/pets' }] },
       create: { name: 'create', points: [{ m: 'POST', o: '/pets' }] },
-      update: { name: 'update', points: [{ m: 'PUT', o: '/pets/{id}' }] },
-      remove: { name: 'remove', points: [{ m: 'DELETE', o: '/pets/{id}' }] },
+      update: { name: 'update', points: [item('PUT')] },
+      remove: { name: 'remove', points: [item('DELETE')] },
       // apidef emits `patch` for an item route declaring both PUT and PATCH.
-      patch: { name: 'patch', points: [{ m: 'PATCH', o: '/pets/{id}' }] },
+      patch: { name: 'patch', points: [item('PATCH')] },
       hidden: { name: 'hidden', active: false, points: [{ m: 'GET', o: '/pets/hidden' }] },
     } }
 }
@@ -61,48 +81,52 @@ function planet() {
     } }
 }
 
-test('the languages sdkgen phrases a call in each have a binding', () => {
-  Assert.deepEqual([...EXAMPLE_LANGUAGES].sort(), ['go', 'js', 'lua', 'php', 'py', 'rb', 'ts'])
-  Assert.equal(exampleLanguage({ name: 'ts' }), 'ts')
-  Assert.equal(exampleLanguage({ name: 'partner-ts', origname: 'ts' }), 'ts')
-  Assert.equal(exampleLanguage({ name: 'go-mcp' }), undefined)
-  Assert.equal(exampleLanguage({ name: 'java' }), undefined)
+test('a target gets an example when its own module says how to keep a result', () => {
+  const shipped = Fs.readdirSync(Path.join(ROOT, '.sdk/dist/cmp')).sort()
+  Assert.deepEqual(shipped.filter(name => named(name)), BINDING)
+  Assert.equal(named('ts')?.name, 'ts')
+  // An alias reads the module `target add` copied for it.
+  aliasLanguage(ROOT, 'ts', 'partner-ts')
+  Assert.equal(named('partner-ts')?.name, 'ts')
+  Assert.equal(named('go-mcp'), undefined)
+  Assert.equal(named('java'), undefined)
   // A name every object inherits is not a language.
-  Assert.equal(exampleLanguage({ name: 'constructor' }), undefined)
-  Assert.equal(exampleLanguage({ name: 'toString' }), undefined)
+  Assert.equal(named('constructor'), undefined)
+  Assert.equal(named('toString'), undefined)
+  Assert.equal(exampleLanguage({ model: MODEL }, { name: 'ts' }), undefined)
 })
 
 test('only the operations sdkgen generates a method for render, in canonical order', () => {
-  Assert.equal(entityExample(pet(), 'ts'), ops([
+  Assert.equal(entityExample(pet(), lang('ts')), ops([
     'const pets = await client.Pet().list()',
     'const pet = await client.Pet().load({ id: 1 })',
     'const created = await client.Pet().create({ id: 1, name: "example" })',
     'const updated = await client.Pet().update({ id: 1, name: "example", tags: [] })',
     'await client.Pet().remove({ id: 1 })',
   ], 'const patched = await client.Pet().patch({ id: 1, name: "example", tags: [] })'))
-  Assert.equal(entityExample(pet(), 'js'), entityExample(pet(), 'ts'))
-  Assert.equal(entityExample(pet(), 'py'), ops([
+  Assert.equal(entityExample(pet(), lang('js')), entityExample(pet(), lang('ts')))
+  Assert.equal(entityExample(pet(), lang('py')), ops([
     'pets = client.Pet().list()',
     'pet = client.Pet().load({"id": 1})',
     'created = client.Pet().create({ "id": 1, "name": "example" })',
     'updated = client.Pet().update({"id": 1, "name": "example", "tags": []})',
     'client.Pet().remove({"id": 1})',
   ], 'patched = client.Pet().patch({"id": 1, "name": "example", "tags": []})'))
-  Assert.equal(entityExample(pet(), 'rb'), ops([
+  Assert.equal(entityExample(pet(), lang('rb')), ops([
     'pets = client.Pet.list()',
     'pet = client.Pet.load({ "id" => 1 })',
     'created = client.Pet.create({ "id" => 1, "name" => "example" })',
     'updated = client.Pet.update({ "id" => 1, "name" => "example", "tags" => [] })',
     'client.Pet.remove({ "id" => 1 })',
   ], 'patched = client.Pet.patch({ "id" => 1, "name" => "example", "tags" => [] })'))
-  Assert.equal(entityExample(pet(), 'php'), ops([
+  Assert.equal(entityExample(pet(), lang('php')), ops([
     '$pets = $client->Pet()->list();',
     '$pet = $client->Pet()->load(["id" => 1]);',
     '$created = $client->Pet()->create(["id" => 1, "name" => "example"]);',
     '$updated = $client->Pet()->update(["id" => 1, "name" => "example", "tags" => []]);',
     '$client->Pet()->remove(["id" => 1]);',
   ], '$patched = $client->Pet()->patch(["id" => 1, "name" => "example", "tags" => []]);'))
-  Assert.equal(entityExample(pet(), 'lua'), ops([
+  Assert.equal(entityExample(pet(), lang('lua')), ops([
     'local pets, err = client:Pet():list()',
     'local pet, err = client:Pet():load({ id = 1 })',
     'local created, err = client:Pet():create({ id = 1, name = "example" })',
@@ -110,7 +134,7 @@ test('only the operations sdkgen generates a method for render, in canonical ord
     'local removed, err = client:Pet():remove({ id = 1 })',
   ], 'local patched, err = client:Pet():patch({ id = 1, name = "example", tags = {} })'))
   const check = 'if err != nil {\n    panic(err)\n}\n'
-  Assert.equal(entityExample(pet(), 'go'), ops([
+  Assert.equal(entityExample(pet(), lang('go')), ops([
     'pets, err := client.Pet(nil).List(nil, nil)\n' + check + 'fmt.Println(pets)',
     'pet, err := client.Pet(nil).Load(map[string]any{"id": 1}, nil)\n' + check + 'fmt.Println(pet)',
     'created, err := client.Pet(nil).Create(map[string]any{"id": 1, "name": "example"}, nil)\n' + check + 'fmt.Println(created)',
@@ -118,22 +142,22 @@ test('only the operations sdkgen generates a method for render, in canonical ord
     'removed, err := client.Pet(nil).Remove(map[string]any{"id": 1}, nil)\n' + check + 'fmt.Println(removed)',
   ], 'patched, err := client.Pet(nil).Patch(map[string]any{"id": 1, "name": "example", "tags": []any{}}, nil)\n' + check + 'fmt.Println(patched)'))
   // An inactive op has no generated method, and every call binds a name.
-  for (const lang of EXAMPLE_LANGUAGES) {
-    Assert.doesNotMatch(entityExample(pet(), lang), /hidden/)
-    Assert.doesNotMatch(entityExample(pet(), lang), /\bundefined\b/)
-    if (!PATCH) Assert.doesNotMatch(entityExample(pet(), lang), /[Pp]atch/)
+  for (const name of BINDING) {
+    Assert.doesNotMatch(entityExample(pet(), lang(name)), /hidden/)
+    Assert.doesNotMatch(entityExample(pet(), lang(name)), /\bundefined\b/)
+    if (!PATCH) Assert.doesNotMatch(entityExample(pet(), lang(name)), /[Pp]atch/)
   }
 })
 
 test('an update and a patch carry the identifier and writable fields on an apidef model', () => {
-  Assert.equal(entityExample(planet(), 'ts'), ops([
+  Assert.equal(entityExample(planet(), lang('ts')), ops([
     'const planets = await client.Planet().list()',
     'const planet = await client.Planet().load({ id: "example_id" })',
     'const created = await client.Planet().create({ diameter: 1, id: "example", kind: "example", name: "example" })',
     'const updated = await client.Planet().update({ id: "example_id", diameter: 1, kind: "example" })',
     'await client.Planet().remove({ id: "example_id" })',
   ], 'const patched = await client.Planet().patch({ id: "example_id", diameter: 1, kind: "example" })'))
-  Assert.equal(entityExample(planet(), 'py'), ops([
+  Assert.equal(entityExample(planet(), lang('py')), ops([
     'planets = client.Planet().list()',
     'planet = client.Planet().load({"id": "example_id"})',
     'created = client.Planet().create({ "diameter": 1, "id": "example", "kind": "example", "name": "example" })',
@@ -141,7 +165,7 @@ test('an update and a patch carry the identifier and writable fields on an apide
     'client.Planet().remove({"id": "example_id"})',
   ], 'patched = client.Planet().patch({"id": "example_id", "diameter": 1, "kind": "example"})'))
   const check = 'if err != nil {\n    panic(err)\n}\n'
-  Assert.equal(entityExample(planet(), 'go'), ops([
+  Assert.equal(entityExample(planet(), lang('go')), ops([
     'planets, err := client.Planet(nil).List(nil, nil)\n' + check + 'fmt.Println(planets)',
     'planet, err := client.Planet(nil).Load(map[string]any{"id": "example_id"}, nil)\n' + check + 'fmt.Println(planet)',
     'created, err := client.Planet(nil).Create(map[string]any{"diameter": 1, "id": "example", "kind": "example", "name": "example"}, nil)\n' + check + 'fmt.Println(created)',
@@ -149,19 +173,19 @@ test('an update and a patch carry the identifier and writable fields on an apide
     'removed, err := client.Planet(nil).Remove(map[string]any{"id": "example_id"}, nil)\n' + check + 'fmt.Println(removed)',
   ], 'patched, err := client.Planet(nil).Patch(map[string]any{"id": "example_id", "diameter": 1, "kind": "example"}, nil)\n' + check + 'fmt.Println(patched)'))
   // With no patch method, a real shape's patch op renders no call.
-  if (!PATCH) for (const lang of EXAMPLE_LANGUAGES) Assert.doesNotMatch(entityExample(planet(), lang), /[Pp]atch/)
+  if (!PATCH) for (const name of BINDING) Assert.doesNotMatch(entityExample(planet(), lang(name)), /[Pp]atch/)
 })
 
 test('an sdkgen without the example helpers names the version docgen needs', () => {
   const sdkgenPath = require.resolve('@voxgig/sdkgen'), examplesPath = require.resolve('../dist/examples')
-  const mod = require.cache[sdkgenPath] as NodeModule, real = mod.exports
+  const mod = require.cache[sdkgenPath] as NodeModule, real = mod.exports, ts = lang('ts')
   const older: any = {}
   for (const key of Object.keys(real)) if ('primaryOpCall' !== key) older[key] = real[key]
   mod.exports = older
   delete require.cache[examplesPath]
   try {
-    Assert.throws(() => require(examplesPath).entityExample(pet(), 'ts'),
-      /entity examples need @voxgig\/sdkgen >=4\.23\.0, which exports primaryOpCall/)
+    Assert.throws(() => require(examplesPath).entityExample(pet(), ts),
+      /entity examples need @voxgig\/sdkgen >=4\.81\.0, which exports primaryOpCall/)
   } finally {
     mod.exports = real
     delete require.cache[examplesPath]
@@ -169,13 +193,13 @@ test('an sdkgen without the example helpers names the version docgen needs', () 
 })
 
 test('a nested entity lists and loads with its parent key', () => {
-  Assert.equal(entityExample(boardList(), 'ts'), [
+  Assert.equal(entityExample(boardList(), lang('ts')), [
     'const lists = await client.List().list({ board_id: "example" })',
     'const list = await client.List().load({ board_id: "example", id: "example_id" })',
   ].join('\n'))
-  Assert.equal(entityExample(boardList(), 'go'), [
+  Assert.equal(entityExample(boardList(), lang('go')), [
     'lists, err := client.List(nil).List(map[string]any{"board_id": "example"}, nil)\nif err != nil {\n    panic(err)\n}\nfmt.Println(lists)',
     'list, err := client.List(nil).Load(map[string]any{"board_id": "example", "id": "example_id"}, nil)\nif err != nil {\n    panic(err)\n}\nfmt.Println(list)',
   ].join('\n'))
-  Assert.equal(entityExample({ name: 'empty', Name: 'Empty', fields: {}, op: {} }, 'ts'), '')
+  Assert.equal(entityExample({ name: 'empty', Name: 'Empty', fields: {}, op: {} }, lang('ts')), '')
 })

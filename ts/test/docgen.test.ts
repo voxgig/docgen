@@ -5,6 +5,7 @@ import Os from 'node:os'
 import Path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { generate, scaffoldDefaults, checkText, proseText, prepareProject, styleFor, withFacts } from '../dist/docgen'
+import { compileLanguages } from './language'
 const PACKAGE = Path.resolve(__dirname, '..')
 const definitions = new WeakMap<any, any>()
 function model() {
@@ -37,6 +38,7 @@ function fixture(m: any = model()) {
   const apidef=Path.dirname(require.resolve('@voxgig/apidef/package.json'))
   Fs.mkdirSync(Path.join(root,'.sdk/node_modules/@voxgig'),{recursive:true})
   Fs.symlinkSync(apidef,Path.join(root,'.sdk/node_modules/@voxgig/apidef'),'dir')
+  compileLanguages(root)
   for(const [name,e] of Object.entries<any>(m.main.kit.doc.edition)) {
     const from=Path.join(PACKAGE,'project/.sdk/tm/edition',e.kind)
     Fs.cpSync(from,Path.join(root,'.sdk/tm/edition',name),{recursive:true})
@@ -554,6 +556,8 @@ test('an unedited setup template from before 0.31 is replaced, and an edited one
 test('a page generated from an unedited 0.30 setup template follows the credential, not the old fragment', async () => {
   const m = model()
   delete (m.main.kit.info as any).security
+  // As apidef marks a definition that declares no security.
+  ;(m.main.kit.info as any).auth = false
   const f = fixture(m)
   try {
     f.write('.sdk/tm/edition/github-pages/sdk-setup.json', RETIRED_SETUP)
@@ -803,6 +807,7 @@ test('an entity page shows a call example per SDK target, phrased for its langua
   m.main.kit.target.go={name:'go',title:'Go',active:true,ext:'go',module:{name:'petstore'}}
   m.main.kit.target.java={name:'java',title:'Java',active:true,ext:'java',module:{name:'petstore'}}
   m.main.kit.entity.pet.op.list={name:'list',points:[{m:'GET',o:'/pets',s:[{lit:'pets'}]}]}
+  ;(m.main.kit.entity.pet.op.load.points[0] as any).g={params:[{k:'param',n:'id',r:true,t:'number'}]}
   definitions.get(m).paths['/pets']={get:{responses:{200:{description:'Pet records'}}}}
   const f=fixture(m)
   try {

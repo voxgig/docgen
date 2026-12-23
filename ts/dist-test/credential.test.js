@@ -13,10 +13,13 @@ const sdk_reference_1 = require("../dist/sdk-reference");
 const credential_1 = require("../dist/credential");
 const docgen_1 = require("../dist/docgen");
 const shape_1 = require("./shape");
+const language_1 = require("./language");
 const PACKAGE = node_path_1.default.resolve(__dirname, '..');
 const TEMPLATES = Object.fromEntries(['github-pages', 'presentation'].map(name => [name, JSON.parse(node_fs_1.default.readFileSync(node_path_1.default.join(PACKAGE, 'project/.sdk/tm/edition', name, 'sdk-setup.json'), 'utf8'))]));
 const LANGS = Object.keys(TEMPLATES['github-pages']);
 const EDITION = { name: 'github-pages', kind: 'github-pages', output: { path: 'docs' } };
+const ROOT = (0, language_1.languageRoot)();
+(0, node_test_1.after)(() => node_fs_1.default.rmSync(ROOT, { recursive: true, force: true }));
 // The facts applyFacts writes for each shape, as measured on a recent sdkgen.
 const FACTS = {
     none: { auth: { apikey: false, needs: [], secret: false, required: false }, quick: { readme: { key: false, note: '' } } },
@@ -46,7 +49,7 @@ function model(shape, facts = true) {
 }
 const sdkPage = (m, lang, edition = 'github-pages') => {
     const examples = Object.fromEntries(LANGS.map(l => [l, (0, sdk_reference_1.setupExample)(m, m.main.kit.target[l], TEMPLATES[edition])]));
-    return (0, content_1.pages)((0, content_1.view)(m, EDITION), examples).find(p => p.path === 'sdks/' + lang).markdown;
+    return (0, content_1.pages)((0, content_1.view)(m, EDITION, undefined, ROOT), examples).find(p => p.path === 'sdks/' + lang).markdown;
 };
 (0, node_test_1.test)('the setup fragment and its sentence follow the credential the model records', () => {
     for (const lang of ['ts', 'py', 'go', 'java']) {
@@ -116,7 +119,7 @@ const sdkPage = (m, lang, edition = 'github-pages') => {
 (0, node_test_1.test)('the deck tells the same story as the page', () => {
     const deck = (shape) => {
         const m = model(shape);
-        return (0, content_1.slides)((0, content_1.view)(m, EDITION), '\n```ts\n' + (0, sdk_reference_1.setupExample)(m, m.main.kit.target.ts, TEMPLATES.presentation) + '\n```\n');
+        return (0, content_1.slides)((0, content_1.view)(m, EDITION, undefined, ROOT), '\n```ts\n' + (0, sdk_reference_1.setupExample)(m, m.main.kit.target.ts, TEMPLATES.presentation) + '\n```\n');
     };
     strict_1.default.match(deck('none'), /The client takes no credential, so the constructor needs no options\./);
     strict_1.default.match(deck('none'), /These calls need no credential/);

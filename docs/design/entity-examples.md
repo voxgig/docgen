@@ -9,10 +9,11 @@ constructs, and links to that page.
 
 The call expression (entity accessor, method spelling, argument literals)
 is sdkgen's `primaryOpCall`, so the examples share sdkgen's phrasing of a
-primary operation call. Docgen adds how the language binds the result
-(`const x = await`, `x, err :=`, `$x = ...;`), and the result name per
-operation. A change to how sdkgen phrases a call reaches the reference
-without a docgen change.
+primary operation call. How the language keeps the result
+(`const x = await`, `x, err :=`, `$x = ...;`) is the `example.bind` part of
+the target's language module, and docgen adds the result name per
+operation. A change to how sdkgen phrases a call, or to how a module keeps
+a result, reaches the reference without a docgen change.
 
 That is a shared helper, not parity with a generated README. Of sdkgen's
 own components only `ReadmeErrors` renders through `primaryOpCall`; each
@@ -20,11 +21,13 @@ own components only `ReadmeErrors` renders through `primaryOpCall`; each
 Ruby's README calls `client.Pet.list`, where the examples show
 `client.Pet.list()`.
 
-The language of a target is `origname`, or `name` when the target is not an
-alias, matched against sdkgen's `ExampleLang` union. Docgen's binding table
-in `ts/src/examples.ts` is the other half of the contract: a target gets an
-example only when both cover its language. A target whose language neither
-covers renders no example rather than a guessed one.
+The language of a target is the one its own module, `Language_<target>.ts`,
+exports as `LANG`, read through sdkgen's `targetLanguage`: from the model
+sdkgen bound for the generation, or, when docgen runs on its own, from the
+project's compiled copy under `.sdk/dist/cmp/<target>/`. An alias reads the
+copy `target add` made of its origin's module. A target gets an example only
+when its module answers `example.bind`; one whose module does not, or that
+supplies no module, renders no example rather than a guessed one.
 
 ## Which operations render
 
@@ -55,9 +58,9 @@ beside it rather than as a bare field value.
 
 ## Adding a language
 
-Add the language to sdkgen's `ExampleLang`, `litPair`, `matchArg`, and
-`primaryOpCall`, then add its binding to docgen's table. The union type
-makes a missing binding a compile error.
+A target's language module answers `example.bind`, with the other parts of
+`example` that `primaryOpCall` and `matchArg` read. Docgen needs no change,
+and a target that a package supplies gets examples the same way.
 
 ## What the examples claim
 

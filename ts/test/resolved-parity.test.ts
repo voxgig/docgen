@@ -1,8 +1,10 @@
 /* Copyright (c) 2024-2026 Voxgig Ltd, MIT License */
 
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import Fs from 'node:fs'
 import { view, summary, pages, slides } from '../dist/content'
+import { languageRoot } from './language'
 
 const FACTS = {
   protocol: 'http', operationId: 'listThings',
@@ -37,9 +39,11 @@ const RESOLVED = {
     ('GET' === method && '/things' === path) ? FACTS : undefined,
 }
 const EDITION = { name: 'summary', kind: 'summary', title: 'Thing', output: { path: 'SUMMARY.md' } }
+const ROOT = languageRoot()
+after(() => Fs.rmSync(ROOT, { recursive: true, force: true }))
 
 test('compact model renders specification facts and active routes across editions', () => {
-  const v = view(model(), EDITION, RESOLVED)
+  const v = view(model(), EDITION, RESOLVED, ROOT)
   const text = summary(v)
   assert.match(text, /Thing records/)
   assert.match(text, /Alpha detail/)
@@ -56,7 +60,7 @@ test('compact model renders specification facts and active routes across edition
 })
 
 test('model-only rendering omits unavailable specification facts', () => {
-  const v = view(model(), EDITION)
+  const v = view(model(), EDITION, undefined, ROOT)
   assert.equal(typeof summary(v), 'string')
   assert.doesNotMatch(pages(v, {}).find(p => p.path === 'api/thing')!.markdown, /listThings|bearer token/)
 })

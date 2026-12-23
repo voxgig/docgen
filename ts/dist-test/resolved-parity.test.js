@@ -6,7 +6,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const node_test_1 = require("node:test");
 const strict_1 = __importDefault(require("node:assert/strict"));
+const node_fs_1 = __importDefault(require("node:fs"));
 const content_1 = require("../dist/content");
+const language_1 = require("./language");
 const FACTS = {
     protocol: 'http', operationId: 'listThings',
     parameters: [{ in: 'query', name: 'q', schema: { type: 'string' } }],
@@ -38,8 +40,10 @@ const RESOLVED = {
     operation: (method, path) => ('GET' === method && '/things' === path) ? FACTS : undefined,
 };
 const EDITION = { name: 'summary', kind: 'summary', title: 'Thing', output: { path: 'SUMMARY.md' } };
+const ROOT = (0, language_1.languageRoot)();
+(0, node_test_1.after)(() => node_fs_1.default.rmSync(ROOT, { recursive: true, force: true }));
 (0, node_test_1.test)('compact model renders specification facts and active routes across editions', () => {
-    const v = (0, content_1.view)(model(), EDITION, RESOLVED);
+    const v = (0, content_1.view)(model(), EDITION, RESOLVED, ROOT);
     const text = (0, content_1.summary)(v);
     strict_1.default.match(text, /Thing records/);
     strict_1.default.match(text, /Alpha detail/);
@@ -55,7 +59,7 @@ const EDITION = { name: 'summary', kind: 'summary', title: 'Thing', output: { pa
     strict_1.default.doesNotMatch((0, content_1.slides)(v, ''), /\/hidden|undefined/);
 });
 (0, node_test_1.test)('model-only rendering omits unavailable specification facts', () => {
-    const v = (0, content_1.view)(model(), EDITION);
+    const v = (0, content_1.view)(model(), EDITION, undefined, ROOT);
     strict_1.default.equal(typeof (0, content_1.summary)(v), 'string');
     strict_1.default.doesNotMatch((0, content_1.pages)(v, {}).find(p => p.path === 'api/thing').markdown, /listThings|bearer token/);
 });
