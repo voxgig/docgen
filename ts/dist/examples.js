@@ -34,7 +34,7 @@ function paramsView(op, items) {
 // dataArg keeps only the required items, which on an apidef model is the id
 // alone; the items chosen here go back to sdkgen as params, for its literals.
 function updateArg(language, entity, op, idF, idLit) {
-    const items = (0, sdkgen_1.opRequestShape)(entity, op).items;
+    const items = (0, sdkgen_1.requestExampleItems)(entity, op);
     const own = items.filter(it => it.name !== idF && it.name !== 'id');
     const required = own.filter(it => !it.optional);
     const fields = required.concat(own.filter(it => it.optional)).slice(0, Math.max(2, required.length));
@@ -53,8 +53,8 @@ const HELPER = {
     exampleVarName: sdkgen_1.exampleVarName,
     idLiteral: sdkgen_1.idLiteral,
     matchArg: sdkgen_1.matchArg,
-    opRequestShape: sdkgen_1.opRequestShape,
     primaryOpCall: sdkgen_1.primaryOpCall,
+    requestExampleItems: sdkgen_1.requestExampleItems,
     targetLanguage: sdkgen_1.targetLanguage,
 };
 function requireHelpers() {

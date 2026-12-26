@@ -176,6 +176,37 @@ test('an update and a patch carry the identifier and writable fields on an apide
   if (!PATCH) for (const name of BINDING) Assert.doesNotMatch(entityExample(planet(), lang(name)), /[Pp]atch/)
 })
 
+// A header the definition requires is an argument of the call, and one it only
+// offers is not. A described body whose fields no name lists shows none of them.
+test('an update and a patch pass the headers their definition requires', () => {
+  const thing = () => {
+    const entity: any = planet()
+    const header = (n: string, or: string, r: boolean) => ({ k: 'header', n, or, r, t: '`$STRING`' })
+    for (const op of ['update', 'patch']) {
+      const point = entity.op[op].points[0]
+      point.g.header = [header('idempotency_key', 'Idempotency-Key', true), header('trace_id', 'X-Trace-Id', false)]
+      point.bf = ['name']
+    }
+    return entity
+  }
+  const line = (name: string, word: string) => entityExample(thing(), lang(name)).split('\n').find(text => text.includes(word))
+  Assert.equal(line('ts', '.update('),
+    'const updated = await client.Planet().update({ id: "example_id", idempotency_key: "example", name: "example" })')
+  Assert.equal(line('py', '.update('),
+    'updated = client.Planet().update({"id": "example_id", "idempotency_key": "example", "name": "example"})')
+  Assert.equal(line('go', '.Update('),
+    'updated, err := client.Planet(nil).Update(map[string]any{"id": "example_id", "idempotency_key": "example", "name": "example"}, nil)')
+  if (PATCH) Assert.equal(line('ts', '.patch('),
+    'const patched = await client.Planet().patch({ id: "example_id", idempotency_key: "example", name: "example" })')
+  for (const name of BINDING) Assert.doesNotMatch(entityExample(thing(), lang(name)), /trace_id/)
+
+  const unnamed: any = thing(), point = unnamed.op.update.points[0]
+  delete point.bf
+  point.rb = { kind: 'json' }
+  Assert.match(entityExample(unnamed, lang('ts')),
+    /^const updated = await client\.Planet\(\)\.update\({ id: "example_id", idempotency_key: "example" }\)$/m)
+})
+
 test('an sdkgen without the example helpers names the version docgen needs', () => {
   const sdkgenPath = require.resolve('@voxgig/sdkgen'), examplesPath = require.resolve('../dist/examples')
   const mod = require.cache[sdkgenPath] as NodeModule, real = mod.exports, ts = lang('ts')

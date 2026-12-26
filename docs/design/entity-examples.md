@@ -52,7 +52,10 @@ required, so on a real model the call collapses to the identifier alone with
 nothing to update. Docgen chooses the items the way the `ReadmeQuick_<lang>`
 components do — the identifier, then the required items that are not the
 identifier, then enough optional ones to reach two — and renders them through
-`matchArg`, handing them back as the op's params. Every literal is still
+`matchArg`, handing them back as the op's params. The items are sdkgen's
+`requestExampleItems`: the members of the operation's shape, with each header
+and cookie the definition requires, and without a member the model only
+assumes the request takes. Every literal is still
 spelled by sdkgen, and the identifier reads as it does in the `load` call
 beside it rather than as a bare field value.
 

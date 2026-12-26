@@ -1,5 +1,6 @@
 import {
-  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall, targetLanguage,
+  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, primaryOpCall, requestExampleItems,
+  targetLanguage,
 } from '@voxgig/sdkgen'
 import type { Language, PrimaryCall } from '@voxgig/sdkgen'
 
@@ -36,7 +37,7 @@ function paramsView(op: string, items: any[]): any {
 // dataArg keeps only the required items, which on an apidef model is the id
 // alone; the items chosen here go back to sdkgen as params, for its literals.
 function updateArg(language: Language, entity: any, op: string, idF: string | null, idLit: string): string {
-  const items = opRequestShape(entity, op).items
+  const items = requestExampleItems(entity, op)
   const own = items.filter(it => it.name !== idF && it.name !== 'id')
   const required = own.filter(it => !it.optional)
   const fields = required.concat(own.filter(it => it.optional)).slice(0, Math.max(2, required.length))
@@ -52,7 +53,8 @@ function withArg(language: Language, expr: string, arg: string): string {
 const SDKGEN_FLOOR = '>=4.81.0'
 
 const HELPER: Record<string, unknown> = {
-  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, opRequestShape, primaryOpCall, targetLanguage,
+  OP_SUFFIX, entityIdField, entityOps, exampleVarName, idLiteral, matchArg, primaryOpCall, requestExampleItems,
+  targetLanguage,
 }
 
 function requireHelpers(): void {

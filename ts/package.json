@@ -1,6 +1,6 @@
 {
   "name": "@voxgig/docgen",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "main": "dist/docgen.js",
   "type": "commonjs",
   "types": "dist/docgen.d.ts",
